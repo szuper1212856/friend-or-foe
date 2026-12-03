@@ -171,6 +171,25 @@ tbody th{font-family:var(--f-mono);font-size:12px;font-weight:500;letter-spacing
 .rule h3{font-size:18px}
 .rule p{margin:2px 0 0;font-size:15px}
 .steps{margin:0;padding-left:20px;display:grid;gap:6px}
+.timerow{display:flex;align-items:center;gap:10px}
+.timer{flex:1;height:8px;border-radius:999px;background:var(--bg);overflow:hidden;border:1px solid var(--line)}
+.timer i{display:block;height:100%;width:100%;background:var(--c);transition:width 1s linear}
+.timer.low i{background:var(--bad)}
+.secs{font-family:var(--f-mono);font-size:13px;min-width:3ch;text-align:right;font-variant-numeric:tabular-nums}
+.tok.hop{animation:hop .2s ease-out}
+@keyframes hop{0%{transform:none}50%{transform:translateY(-45%) scale(1.2)}100%{transform:none}}
+.card.t-B,.card.t-V,.card.t-C{animation:flip .35s ease-out,shake .45s .35s}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-9px) rotate(-1deg)}40%{transform:translateX(8px) rotate(1deg)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.card.t-O{animation:flip .35s ease-out,pulse 1s .35s 2}
+@keyframes pulse{50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--c) 35%,transparent),0 20px 60px rgba(0,0,0,.35)}}
+.chip.streak{color:var(--lab)}
+.toggles{display:flex;flex-wrap:wrap;gap:10px 20px}
+.toggles label{display:flex;align-items:center;gap:8px;font-weight:700}
+.toggles input{width:18px;height:18px;accent-color:var(--friend)}
+.banner{position:fixed;left:50%;top:38%;z-index:40;font-family:var(--f-display);font-weight:800;font-size:clamp(34px,9vw,76px);color:var(--c);
+  pointer-events:none;white-space:nowrap;text-shadow:0 3px 0 var(--surface),0 0 24px var(--surface);animation:pop 1.15s ease-out forwards}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:35}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 
@@ -366,9 +385,45 @@ const LAST = LAYOUT.length-1;
 const COLORS = ["var(--p1)","var(--p2)","var(--p3)"];
 const DEFAULT_NAMES = ["Team Yeast","Team Rhizobium","Team Penicillium"];
 const MAXSHIELD = 2;
+const QTIME = 20;
+
+const OUTBREAKS = [
+ {t:"Flu season",text:"Influenza spreads through the air in crowded classrooms and buses.",rule:"Every team without a Vaccine goes back 2.",fx:p=>p.vac?0:-2},
+ {t:"Contaminated water",text:"Cholera and typhoid bacteria get into the town's water supply.",rule:"Every team without an Antibiotic or a Vaccine goes back 2.",fx:p=>(p.abx||p.vac)?0:-2},
+ {t:"Mosquito swarm",text:"Stagnant water lets Anopheles and Aedes mosquitoes breed. Malaria and dengue spread.",rule:"Every team goes back 1. No shield helps against carriers.",fx:()=>-1},
+ {t:"Superbug alert",text:"Antibiotics were overused, so some bacteria became resistant to them.",rule:"Every team loses one Antibiotic.",fx:p=>{if(p.abx)p.abx--;return 0}},
+ {t:"Vaccination drive",text:"Health workers vaccinate the whole town. Everyone builds immunity.",rule:"Every team gets a free Vaccine.",fx:p=>{if(p.vac<MAXSHIELD)p.vac++;return 0},good:true},
+ {t:"Fleming's mould",text:"A forgotten dish grows the mould Penicillium, and penicillin is discovered.",rule:"Every team gets a free Antibiotic.",fx:p=>{if(p.abx<MAXSHIELD)p.abx++;return 0},good:true},
+ {t:"Hygiene week",text:"Everyone washes hands, covers food and boils drinking water.",rule:"Every team moves ahead 1.",fx:()=>1,good:true},
+ {t:"Pasteur's discovery",text:"A new discovery helps the team that needs it most.",rule:"The team in last place moves ahead 3.",fx:(p,last)=>p===last?3:0,good:true},
+];
 
 let S = freshState();
-function freshState(){return {tab:"play",phase:"setup",count:2,names:DEFAULT_NAMES.slice(),players:[],turn:0,decks:{},log:[],die:1,winner:null,termFilter:"all"}}
+function freshState(){return {tab:"play",phase:"setup",count:2,names:DEFAULT_NAMES.slice(),players:[],turn:0,decks:{},log:[],die:1,winner:null,termFilter:"all",timer:true,sound:true,round:0,extra:false}}
+
+let AC=null;
+function tone(f,dur,type,vol,when){
+  if(!S.sound)return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const t=AC.currentTime+(when||0),o=AC.createOscillator(),g=AC.createGain();
+    o.type=type||"sine";o.frequency.setValueAtTime(f,t);
+    g.gain.setValueAtTime(vol||.12,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur);
+  }catch(e){}
+}
+const SFX={
+  roll:()=>{for(let i=0;i<7;i++)tone(180+Math.random()*320,.05,"square",.04,i*.07)},
+  step:()=>tone(540,.06,"triangle",.08),
+  back:()=>tone(260,.08,"triangle",.08),
+  good:()=>{tone(523,.12,"sine",.14);tone(659,.12,"sine",.14,.1);tone(784,.22,"sine",.14,.2)},
+  bad:()=>{tone(220,.25,"sawtooth",.06);tone(150,.4,"sawtooth",.06,.15)},
+  hit:()=>{tone(110,.3,"square",.07);tone(90,.3,"square",.05,.08)},
+  shield:()=>{tone(400,.1,"sine",.12);tone(800,.3,"sine",.12,.08)},
+  tick:()=>tone(1200,.03,"square",.04),
+  alarm:()=>{for(let i=0;i<3;i++){tone(880,.13,"square",.05,i*.28);tone(620,.13,"square",.05,i*.28+.14)}},
+  win:()=>[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,.2,"triangle",.14,i*.13)),
+};
 
 const $ = s=>document.querySelector(s);
 const esc = s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -384,7 +439,28 @@ function draw(k){
 const cur = ()=>S.players[S.turn];
 function log(msg){S.log.unshift(msg);S.log=S.log.slice(0,30)}
 function cellRC(i){const r=Math.floor(i/8),c=r%2===0?i%8:7-i%8;return [r+1,c+1]}
-function tokenHTML(p,i){return `<span class="tok" style="--pc:${p.color}" title="${esc(p.name)}">${esc(p.name.replace(/^Team\s+/i,"").charAt(0).toUpperCase()||i+1)}</span>`}
+function banner(text,cv){
+  if(reduced)return;
+  const b=document.createElement("div");b.className="banner";b.textContent=text;b.style.setProperty("--c",`var(${cv})`);
+  document.body.appendChild(b);setTimeout(()=>b.remove(),1200);
+}
+function confetti(){
+  if(reduced)return;
+  const c=document.createElement("canvas");c.id="fx";document.body.appendChild(c);
+  const ctx=c.getContext("2d"),W=c.width=innerWidth,H=c.height=innerHeight;
+  const cs=getComputedStyle(document.documentElement);
+  const cols=["--friend","--bact","--virus","--lab","--quiz","--p1","--p2","--p3"].map(v=>cs.getPropertyValue(v).trim());
+  const parts=[...Array(170)].map(()=>({x:W/2+(Math.random()-.5)*W*.4,y:H*.4,vx:(Math.random()-.5)*14,vy:-Math.random()*15-4,r:Math.random()*5+4,
+    c:cols[Math.floor(Math.random()*cols.length)],a:Math.random()*6,s:(Math.random()-.5)*.3,rod:Math.random()<.5}));
+  let t=0;
+  (function frame(){
+    ctx.clearRect(0,0,W,H);
+    parts.forEach(p=>{p.vy+=.35;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.a+=p.s;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.fillStyle=p.c;ctx.beginPath();
+      if(p.rod)ctx.ellipse(0,0,p.r*1.5,p.r*.6,0,0,7);else ctx.arc(0,0,p.r*.7,0,7);ctx.fill();ctx.restore()});
+    if(++t<200)requestAnimationFrame(frame);else c.remove();
+  })();
+}
+function tokenHTML(p,i,cls){return `<span class="tok${cls?" "+cls:""}" style="--pc:${p.color}" title="${esc(p.name)}">${esc(p.name.replace(/^Team\s+/i,"").charAt(0).toUpperCase()||i+1)}</span>`}
 
 function render(){
   document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===S.tab)));
@@ -406,6 +482,10 @@ function setupHTML(){
         <button data-count="3" aria-pressed="${S.count===3}">3 teams</button>
       </div></div>
     <div class="names">${rows}</div>
+    <div class="toggles">
+      <label for="optTimer"><input type="checkbox" id="optTimer" data-toggle="timer" ${S.timer?"checked":""}> ${QTIME}-second question timer</label>
+      <label for="optSound"><input type="checkbox" id="optSound" data-toggle="sound" ${S.sound?"checked":""}> Sound effects</label>
+    </div>
     <p class="hint">Race from Start to the Healthy finish on space ${LAST}. Friendly microbes push you ahead, bacteria and viruses knock you back. Collect Vaccines and Antibiotics in the Lab to protect yourself. Read <a href="#" data-tab-link="rules">How to play</a> first if it's your first game.</p>
     <div><button class="primary" data-act="start">Start game</button></div>
   </section>`;
@@ -419,7 +499,7 @@ function gameHTML(){
     const isCur = cur() && cur().pos===i && S.phase!=="over";
     cells+=`<div class="cell t-${t}${isCur?" here":""}" style="grid-row:${r};grid-column:${c}" title="${i}: ${KIND[t].name}">
       <span class="n">${i}</span><svg aria-hidden="true"><use href="#ic-${t}"/></svg><span class="lbl">${KIND[t].label}</span>
-      <div class="tokens">${here.map(p=>tokenHTML(p,S.players.indexOf(p))).join("")}</div></div>`;
+      <div class="tokens">${here.map(p=>tokenHTML(p,S.players.indexOf(p),S.phase==="moving"&&p===S.mover?"hop":"")).join("")}</div></div>`;
   });
   const legend=["Q","F","B","V","C","L"].map(k=>`<span class="t-${k}"><i></i>${KIND[k].name}</span>`).join("");
   const p=cur();
@@ -427,7 +507,7 @@ function gameHTML(){
   const die=`<div class="die" id="die" aria-label="Die shows ${S.die}">${[...Array(9)].map((_,i)=>`<b class="${pips.includes(i)?"on":""}"></b>`).join("")}</div>`;
   const teams=S.players.map((q,i)=>`<div class="team${i===S.turn&&S.phase!=="over"?" active":""}" style="--pc:${q.color}">
       ${tokenHTML(q,i)}<div class="meta"><div class="nm">${esc(q.name)}</div><div class="pos">Space ${q.pos} / ${LAST} · ${q.right} correct</div></div>
-      <div class="chips">${q.vac?`<span class="chip vac">Vaccine ×${q.vac}</span>`:""}${q.abx?`<span class="chip abx">Antibiotic ×${q.abx}</span>`:""}${q.skip?`<span class="chip sick">In bed</span>`:""}</div></div>`).join("");
+      <div class="chips">${q.vac?`<span class="chip vac">Vaccine ×${q.vac}</span>`:""}${q.abx?`<span class="chip abx">Antibiotic ×${q.abx}</span>`:""}${q.skip?`<span class="chip sick">In bed</span>`:""}${q.streak?`<span class="chip streak">Streak ${q.streak}/3</span>`:""}</div></div>`).join("");
   const busy=S.phase!=="roll";
   return `<section class="game">
     <div class="slide"><div class="board" role="img" aria-label="Game board with ${LAYOUT.length} spaces">${cells}</div><div class="legend">${legend}</div></div>
@@ -435,12 +515,12 @@ function gameHTML(){
       <div class="turnbox">
         ${S.phase==="over"
           ? `<div class="turnhead">${tokenHTML(S.winner,0)}<h2>${esc(S.winner.name)} wins!</h2></div><div class="actions"><button class="primary" data-act="again">Play again</button><button class="ghost" data-act="new">New teams</button></div>`
-          : `<div class="turnhead">${tokenHTML(p,S.turn)}<div><div class="eyebrow">Now playing</div><h2>${esc(p.name)}</h2></div></div>
+          : `<div class="turnhead">${tokenHTML(p,S.turn)}<div><div class="eyebrow">Round ${S.round+1} · Now playing</div><h2>${esc(p.name)}</h2></div></div>
              <div class="rollrow">${die}<div style="display:grid;gap:6px"><button class="primary" data-act="roll" ${busy?"disabled":""}>Roll the die</button><span class="hint">${busy?"Finish the card first.":"Pass the device to this team."}</span></div></div>`}
       </div>
       <div class="teams">${teams}</div>
       <div class="log"><h3>Lab notebook</h3><ol>${S.log.map(l=>`<li>${l}</li>`).join("")||"<li>No moves yet. Roll to begin.</li>"}</ol></div>
-      <button class="ghost" data-act="new" style="justify-self:start">End game</button>
+      <div class="actions"><button class="ghost" data-act="sound">Sound: ${S.sound?"on":"off"}</button><button class="ghost" data-act="new">End game</button></div>
     </aside></section>`;
 }
 
@@ -459,6 +539,14 @@ function rulesHTML(){
     ${r("C","Carrier & co.","Mosquitoes, houseflies, protozoa and fungi. No shield helps: only good hygiene. Answer correctly to lose less.")}
    </div>
    <p><b>Fight back:</b> if you cannot or do not want to use a shield, answer the disease's question. Correct means your <b>antibodies</b> fight it off: go back only 1 space, or skip nothing. Wrong means the full penalty. You can also choose <b>Take the penalty</b> and skip the question.</p>
+   <h3>Twists</h3>
+   <ul class="steps">
+    <li><b>Roll a 6:</b> after your space, you roll again.</li>
+    <li><b>Beat the clock:</b> you have ${QTIME} seconds for every question. Run out of time and it counts as wrong. You can switch the timer off before the game.</li>
+    <li><b>Immune boost:</b> 3 correct answers in a row give you a free shield.</li>
+    <li><b>Achoo!</b> Viral diseases are communicable. If you catch a virus, every team within 2 spaces of you without a Vaccine goes back 1 as well.</li>
+    <li><b>Town events:</b> at the end of a round, an outbreak or a piece of good news can hit every team at once.</li>
+   </ul>
   </section>`;
 }
 
@@ -498,11 +586,40 @@ let cardCtx=null;
 function openCard(kindKey, html){
   const card=$("#card");
   card.className="card t-"+kindKey;
-  card.style.setProperty("--c",`var(--${{Q:"quiz",F:"friend",B:"bact",V:"virus",L:"lab",C:"carrier",E:"ink"}[kindKey]})`);
+  card.style.setProperty("--c",`var(--${{Q:"quiz",F:"friend",B:"bact",V:"virus",L:"lab",C:"carrier",E:"ink",O:"bad"}[kindKey]})`);
   card.innerHTML=html; $("#veil").hidden=false;
   const f=card.querySelector("button"); if(f) f.focus();
 }
-function closeCard(){$("#veil").hidden=true;$("#card").innerHTML="";cardCtx=null}
+function closeCard(){stopTimer();$("#veil").hidden=true;$("#card").innerHTML="";cardCtx=null}
+
+let timerId=null;
+function startTimer(){
+  stopTimer();
+  const host=$("#timerHost"); if(!S.timer||!host)return;
+  let left=QTIME;
+  host.innerHTML=`<div class="timerow"><div class="timer"><i></i></div><span class="secs">${left}s</span></div>`;
+  const bar=host.querySelector("i"),secs=host.querySelector(".secs"),track=host.querySelector(".timer");
+  timerId=setInterval(()=>{
+    left--;bar.style.width=(left/QTIME*100)+"%";secs.textContent=left+"s";
+    if(left<=5){track.classList.add("low");if(left>0)SFX.tick()}
+    if(left<=0){stopTimer();answer(-1)}
+  },1000);
+}
+function stopTimer(){if(timerId){clearInterval(timerId);timerId=null}}
+
+function scored(p,ok){
+  if(!ok){p.streak=0;return ""}
+  p.right++;p.streak=(p.streak||0)+1;
+  if(p.streak>=3){
+    p.streak=0;
+    let what=null;
+    if(p.vac<MAXSHIELD){p.vac++;what="Vaccine"}else if(p.abx<MAXSHIELD){p.abx++;what="Antibiotic"}
+    log(`${esc(p.name)} got 3 in a row: Immune boost!${what?" Free "+what+".":""}`);
+    setTimeout(()=>{banner("Immune boost!","--lab");SFX.shield()},350);
+    return `<p class="note"><b>3 in a row! Immune boost:</b> ${what?"you get a free "+what+".":"your shields are already full."}</p>`;
+  }
+  return p.streak===2?`<p class="note">2 correct in a row. One more for an Immune boost!</p>`:"";
+}
 function cardTop(k,kindLabel,title){return `<div class="top"><svg aria-hidden="true"><use href="#ic-${k}"/></svg><div><div class="kind">${kindLabel}</div><h2 id="cardTitle">${title}</h2></div></div>`}
 function optsHTML(opts,order){return `<div class="opts">${order.map((oi,pos)=>`<button class="opt" data-opt="${oi}"><span class="k">${"ABCD"[pos]}</span><span>${opts[oi]}</span></button>`).join("")}</div>`}
 
@@ -510,7 +627,8 @@ function showQuiz(kind){
   const q=draw("Q"); cardCtx={kind,q,order:shuffle([...q.o.keys()])};
   const intro = kind==="L" ? `<p class="note">Answer correctly to take a Vaccine or an Antibiotic shield.</p>` : `<p class="note">Correct: move ahead 2 spaces.</p>`;
   openCard(kind, cardTop(kind, kind==="L"?"Lab · Space "+cur().pos:"Quiz · Space "+cur().pos, kind==="L"?"Lab experiment":"Quiz card")+
-    `<div class="body">${intro}<p class="q">${q.q}</p>${optsHTML(q.o,cardCtx.order)}<div id="after"></div></div>`);
+    `<div class="body">${intro}<div id="timerHost"></div><p class="q">${q.q}</p>${optsHTML(q.o,cardCtx.order)}<div id="after"></div></div>`);
+  startTimer();
 }
 
 function showFriend(){
@@ -519,6 +637,7 @@ function showFriend(){
    `<div class="body"><dl class="facts"><dt>Type</dt><dd>${f.org}</dd></dl><p>${f.fact}</p>
     <div class="effect">Move ahead ${f.n} space${f.n>1?"s":""}</div>
     <div class="actions"><button class="primary" data-act="friend">Move ahead ${f.n}</button></div></div>`);
+  SFX.good();
 }
 
 function showFoe(kind){
@@ -543,6 +662,16 @@ function showFoe(kind){
     ${notes.map(n=>`<p class="note">${n}</p>`).join("")}
     <div class="actions">${shields}<button class="${shields?"ghost":"primary"}" data-act="fight">Fight back with a question</button><button class="ghost" data-act="accept">Take the penalty</button></div>
     <div id="after"></div></div>`);
+  SFX.hit();
+}
+
+function showOutbreak(){
+  const ev=OUTBREAKS[Math.floor(Math.random()*OUTBREAKS.length)];
+  S.phase="card";render();cardCtx={kind:"O",ev};
+  openCard("O",cardTop(ev.good?"F":"V",(ev.good?"Good news":"Outbreak")+" · End of round "+S.round,ev.t)+
+    `<div class="body"><p>${ev.text}</p><div class="effect">${ev.rule}</div><div class="actions"><button class="primary" data-act="event">Continue</button></div></div>`);
+  $("#card").style.setProperty("--c",ev.good?"var(--friend)":"var(--bad)");
+  if(ev.good){SFX.good();banner("Good news!","--friend")}else{SFX.alarm();banner("Outbreak!","--bad")}
 }
 
 function showDefense(){
@@ -551,18 +680,21 @@ function showDefense(){
   const body=$("#card .body");
   body.querySelector(".actions").remove();
   body.querySelectorAll(".note").forEach(n=>n.remove());
-  $("#after").innerHTML=`<p class="note">Correct: your <mark>antibodies</mark> fight back and you lose less. Wrong: full penalty.</p><p class="q">${d.dq}</p>${optsHTML(d.do,cardCtx.dorder)}<div id="after2"></div>`;
+  $("#after").innerHTML=`<p class="note">Correct: your <mark>antibodies</mark> fight back and you lose less. Wrong: full penalty.</p><div id="timerHost"></div><p class="q">${d.dq}</p>${optsHTML(d.do,cardCtx.dorder)}<div id="after2"></div>`;
   $("#after .opt").focus();
+  startTimer();
 }
 
 function markOpts(container, chosen, right){
   container.querySelectorAll(".opt").forEach(b=>{const i=+b.dataset.opt;b.disabled=true;if(i===right)b.classList.add("right");else if(i===chosen)b.classList.add("wrong")});
 }
 
-async function answer(i, btn){
-  const p=cur(); const k=cardCtx.kind;
+async function answer(i){
+  stopTimer();
+  if(!cardCtx)return;
+  const p=cur(), k=cardCtx.kind, late=i<0;
   if(k==="Q"||k==="L"){
-    const q=cardCtx.q, ok=i===q.a; cardCtx.ok=ok; if(ok)p.right++;
+    const q=cardCtx.q, ok=i===q.a; cardCtx.ok=ok; const bonus=scored(p,ok);
     markOpts($("#card .body"), i, q.a);
     let act;
     if(k==="Q") act = ok?`<button class="primary" data-act="quiz-done">Move ahead 2</button>`:`<button class="primary" data-act="quiz-done">End turn</button>`;
@@ -570,15 +702,17 @@ async function answer(i, btn){
       const fullV=p.vac>=MAXSHIELD, fullA=p.abx>=MAXSHIELD;
       act = ok ? `<button class="primary" data-act="take-vac" ${fullV?"disabled":""}>Take Vaccine${fullV?" (full)":""}</button><button class="primary" data-act="take-abx" ${fullA?"disabled":""}>Take Antibiotic${fullA?" (full)":""}</button>${fullV&&fullA?`<button class="ghost" data-act="lab-done">End turn</button>`:""}` : `<button class="primary" data-act="lab-done">End turn</button>`;
     }
-    $("#after").innerHTML=`<div class="verdict ${ok?"good":"badv"}"><strong>${ok?"Correct!":"Not quite. The answer is "+"ABCD"[cardCtx.order.indexOf(q.a)]+"."}</strong>${q.ex}</div><div class="actions">${act}</div>`;
-    log(`${esc(p.name)} ${ok?"answered correctly":"missed"} a ${k==="L"?"Lab":"Quiz"} question.`);
+    $("#after").innerHTML=`<div class="verdict ${ok?"good":"badv"}"><strong>${ok?"Correct!":(late?"Time's up! ":"Not quite. ")+"The answer is "+"ABCD"[cardCtx.order.indexOf(q.a)]+"."}</strong>${q.ex}</div>${bonus}<div class="actions">${act}</div>`;
+    log(`${esc(p.name)} ${ok?"answered correctly":late?"ran out of time on":"missed"} a ${k==="L"?"Lab":"Quiz"} question.`);
+    ok?SFX.good():SFX.bad();
     $("#after .actions button:not(:disabled)")?.focus();
   } else {
-    const d=cardCtx.d, ok=i===d.da; cardCtx.ok=ok; if(ok)p.right++;
+    const d=cardCtx.d, ok=i===d.da; cardCtx.ok=ok; const bonus=scored(p,ok);
     markOpts($("#after"), i, d.da);
     const lesser = d.pen==="skip" ? "You don't need to stay in bed." : "Go back only 1 space.";
     const full = d.pen==="skip" ? "Stay in bed: miss your next turn." : `Go back ${d.pen} spaces.`;
-    $("#after2").innerHTML=`<div class="verdict ${ok?"good":"badv"}"><strong>${ok?"Your antibodies fight back!":"The infection wins this round."}</strong>${ok?lesser:full}</div><div class="actions"><button class="primary" data-act="foe-done">Continue</button></div>`;
+    $("#after2").innerHTML=`<div class="verdict ${ok?"good":"badv"}"><strong>${ok?"Your antibodies fight back!":late?"Time's up! The infection wins this round.":"The infection wins this round."}</strong>${ok?lesser:full}</div>${bonus}<div class="actions"><button class="primary" data-act="foe-done">Continue</button></div>`;
+    ok?SFX.good():SFX.bad();
     $("#after2 button").focus();
   }
 }
@@ -588,8 +722,8 @@ function startGame(keep){
     S.players=[];
     for(let i=0;i<S.count;i++) S.players.push({name:(S.names[i]||"").trim()||DEFAULT_NAMES[i],color:COLORS[i]});
   }
-  S.players.forEach(p=>Object.assign(p,{pos:0,vac:0,abx:0,skip:0,right:0}));
-  S.turn=0;S.decks={};S.log=[];S.die=1;S.winner=null;S.phase="roll";
+  S.players.forEach(p=>Object.assign(p,{pos:0,vac:0,abx:0,skip:0,right:0,streak:0}));
+  S.turn=0;S.decks={};S.log=[];S.die=1;S.winner=null;S.phase="roll";S.round=0;S.extra=false;
   log("Game started. "+S.players.map(p=>esc(p.name)).join(", ")+" are at Start.");
   render();
 }
@@ -599,19 +733,21 @@ async function roll(){
   S.phase="moving";render();
   const die=$("#die"); die.classList.add("rolling");
   const n=Math.floor(Math.random()*6)+1;
+  SFX.roll();
   for(let i=0;i<(reduced?1:8);i++){S.die=i===7||reduced?n:Math.floor(Math.random()*6)+1;paintDie(die);await sleep(70)}
   S.die=n;paintDie(die);die.classList.remove("rolling");
   log(`${esc(cur().name)} rolled a ${n}.`);
+  if(n===6){S.extra=true;banner("Six!","--lab")}
   await moveBy(n);
   resolveSpace();
 }
 function paintDie(el){const pips={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[S.die];el.querySelectorAll("b").forEach((b,i)=>b.classList.toggle("on",pips.includes(i)));el.setAttribute("aria-label","Die shows "+S.die)}
 
 async function moveBy(n){
-  const p=cur(); const step=n>0?1:-1;
+  const p=cur(); const step=n>0?1:-1; S.mover=p;
   for(let i=0;i<Math.abs(n);i++){
     const next=Math.max(0,Math.min(LAST,p.pos+step)); if(next===p.pos)break;
-    p.pos=next; renderBoardOnly(); await sleep(reduced?40:200);
+    p.pos=next; renderBoardOnly(); step>0?SFX.step():SFX.back(); await sleep(reduced?40:220);
     if(p.pos===LAST)break;
   }
 }
@@ -636,6 +772,7 @@ function win(p){
    <dl class="facts">${rank.map((q,i)=>`<dt>#${i+1}</dt><dd><b>${esc(q.name)}</b> · space ${q.pos} · ${q.right} correct answers</dd>`).join("")}</dl>
    <div class="actions"><button class="primary" data-act="again">Play again</button><button class="ghost" data-act="close">Look at the board</button></div></div>`);
   $("#card").style.setProperty("--c","var(--friend)");
+  SFX.win();confetti();
 }
 
 async function finishCard(fn){
@@ -645,14 +782,23 @@ async function finishCard(fn){
   nextTurn();
 }
 function nextTurn(){
-  S.phase="roll";
+  const p0=cur();
+  if(S.extra&&!p0.skip){
+    S.extra=false;S.phase="roll";log(`${esc(p0.name)} rolled a 6 and goes again!`);render();
+    banner("Roll again!","--lab");SFX.good();return;
+  }
+  S.extra=false;S.phase="roll";
+  let wrapped=false;
   for(let guard=0;guard<6;guard++){
+    const prev=S.turn;
     S.turn=(S.turn+1)%S.players.length;
+    if(S.turn<=prev){wrapped=true;S.round++}
     const p=cur();
     if(p.skip>0){p.skip--;log(`${esc(p.name)} is sick in bed and misses this turn.`);continue}
     break;
   }
   render();
+  if(wrapped&&S.round>=2&&Math.random()<.4)showOutbreak();
 }
 
 document.addEventListener("click",async e=>{
@@ -674,26 +820,44 @@ document.addEventListener("click",async e=>{
     case "take-abx": p.abx++; log(`${esc(p.name)} took an Antibiotic shield.`); finishCard(); break;
     case "lab-done": finishCard(); break;
     case "friend": { const f=cardCtx.f; log(`${esc(p.name)} met ${f.t} and moved ahead ${f.n}.`); finishCard(()=>moveBy(f.n)); break; }
-    case "use-abx": p.abx--; log(`${esc(p.name)} used an Antibiotic against ${cardCtx.d.t}.`); finishCard(); break;
-    case "use-vac": p.vac--; log(`${esc(p.name)} was vaccinated against ${cardCtx.d.t}.`); finishCard(); break;
+    case "use-abx": p.abx--; log(`${esc(p.name)} used an Antibiotic against ${cardCtx.d.t}.`); SFX.shield(); banner("Blocked!","--friend"); finishCard(); break;
+    case "use-vac": p.vac--; log(`${esc(p.name)} was vaccinated against ${cardCtx.d.t}.`); SFX.shield(); banner("Blocked!","--friend"); finishCard(); break;
     case "fight": showDefense(); break;
+    case "sound": S.sound=!S.sound; render(); if(S.sound)SFX.step(); break;
+    case "event": {
+      const ev=cardCtx.ev, last=[...S.players].sort((x,y)=>x.pos-y.pos)[0], parts=[];
+      S.players.forEach(q=>{const d=ev.fx(q,last);if(d){q.pos=Math.max(0,Math.min(LAST,q.pos+d));parts.push(`${esc(q.name)} ${d>0?"+":""}${d}`)}});
+      log(`<b>${ev.t}:</b> ${parts.length?parts.join(", "):ev.rule}`);
+      closeCard(); S.phase="roll";
+      const w=S.players.find(q=>q.pos>=LAST); if(w){S.turn=S.players.indexOf(w);return win(w)}
+      render(); break;
+    }
     case "accept": cardCtx.ok=false;
     case "foe-done": {
-      const d=cardCtx.d, ok=cardCtx.ok;
+      const d=cardCtx.d, ok=cardCtx.ok, kind=cardCtx.kind;
+      const victims=(kind==="V"&&!ok)?S.players.filter(q=>q!==p&&q.pos>0&&Math.abs(q.pos-p.pos)<=2&&!q.vac):[];
+      const spread=()=>{
+        if(!victims.length)return;
+        victims.forEach(q=>q.pos=Math.max(0,q.pos-1));
+        log(`Achoo! ${d.t} is communicable and spreads to ${victims.map(q=>esc(q.name)).join(" and ")}: back 1.`);
+        render(); banner("Achoo!","--virus"); SFX.bad();
+      };
+      if(!ok) SFX.hit();
       if(d.pen==="skip"){
         if(!ok){p.skip=1;log(`${esc(p.name)} caught ${d.t} and must stay in bed.`)}
         else log(`${esc(p.name)} fought off ${d.t}.`);
-        finishCard();
+        finishCard(async()=>spread());
       } else {
         const back=ok?1:d.pen;
         log(`${esc(p.name)} caught ${d.t} and went back ${back}.`);
-        finishCard(()=>moveBy(-back));
+        finishCard(async()=>{await moveBy(-back);spread()});
       }
       break;
     }
   }
 });
 document.addEventListener("input",e=>{const i=e.target.dataset?.name;if(i!==undefined){S.names[+i]=e.target.value;const tok=e.target.previousElementSibling;if(tok)tok.textContent=(e.target.value.replace(/^Team\s+/i,"").charAt(0)||String(+i+1)).toUpperCase()}});
+document.addEventListener("change",e=>{const k=e.target.dataset?.toggle;if(k)S[k]=e.target.checked});
 document.addEventListener("keydown",e=>{
   if($("#veil").hidden){ if((e.key==="r"||e.key==="R")&&S.tab==="play"&&S.phase==="roll"&&!/INPUT/.test(document.activeElement.tagName))roll(); return}
   const k=e.key.toUpperCase(); const idx="ABCD".indexOf(k);
@@ -701,7 +865,7 @@ document.addEventListener("keydown",e=>{
 });
 
 function start(data){
-  if(data&&data.S){S=data.S; if(S.phase==="moving"||S.phase==="card"){S.phase="roll"}}
+  if(data&&data.S){S={...freshState(),...data.S}; S.mover=null; if(S.phase==="moving"||S.phase==="card"){S.phase="roll"}}
   render();
 }
 window.claude?.hot?.snapshot?.(()=>({S}));
