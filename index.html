@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Friend or Foe: a board game about bacteria, viruses and other microorganisms for 2 or 3 teams.">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}</style>
+<title>Friend or Foe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: a stained microscope slide. Board on the left, lab bench (turn, die, teams, log) on the right; stacks on phones. Gram-stain colours code the spaces. */
+:root{
+  --bg:#F1F4F1; --surface:#FFFFFF; --ink:#1B242C; --muted:#5A6670; --line:#D4DCD6;
+  --bact:#C42F57;   /* safranin */
+  --virus:#5B3FA0;  /* crystal violet */
+  --friend:#1F8A5B; /* malachite green */
+  --lab:#B97D0C;    /* iodine */
+  --quiz:#2A6C9C;   /* methylene blue */
+  --carrier:#8A5A2B;
+  --p1:#F26B1D; --p2:#0EA5C6; --p3:#D63FA6;
+  --ok:#1F8A5B; --bad:#C42F57;
+  --f-display:"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --f-body:"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11161B; --surface:#1A2128; --ink:#E5EBEE; --muted:#97A3AC; --line:#2C3640;
+  --bact:#EA6585; --virus:#A28BE6; --friend:#4CC48C; --lab:#E2AE45; --quiz:#62A7DA; --carrier:#C99062;
+  --ok:#4CC48C; --bad:#EA6585; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11161B; --surface:#1A2128; --ink:#E5EBEE; --muted:#97A3AC; --line:#2C3640;
+  --bact:#EA6585; --virus:#A28BE6; --friend:#4CC48C; --lab:#E2AE45; --quiz:#62A7DA; --carrier:#C99062;
+  --ok:#4CC48C; --bad:#EA6585; color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5;
+  padding-left:max(16px, env(safe-area-inset-left,0px));padding-right:max(16px, env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.1}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--quiz);outline-offset:2px}
+.mono{font-family:var(--f-mono);font-size:12px;letter-spacing:.04em}
+
+/* header */
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(34px,6vw,56px);font-weight:800;letter-spacing:-.02em}
+h1 .f{color:var(--friend)} h1 .o{color:var(--bact)}
+.sub{color:var(--muted);margin:4px 0 0}
+
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+nav.tabs button{background:none;border:0;padding:10px 14px;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+
+/* setup */
+.setup{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px;display:grid;gap:20px;max-width:640px}
+.setup h2{font-size:26px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:3px}
+.seg button{border:0;background:none;padding:8px 18px;border-radius:999px;font-weight:700}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.names{display:grid;gap:10px}
+.names label{display:flex;align-items:center;gap:10px}
+.names input{flex:1;min-width:0;font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.primary{background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:12px 22px;font-weight:700;font-size:17px}
+.primary:disabled{opacity:.4;cursor:not-allowed}
+.ghost{background:none;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-weight:700}
+
+/* game layout */
+.game{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.game{grid-template-columns:minmax(0,1fr)}}
+
+.slide{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+.cell{position:relative;aspect-ratio:1;border-radius:9px;background:color-mix(in srgb,var(--c) 13%,var(--surface));
+  border:1.5px solid color-mix(in srgb,var(--c) 45%,transparent);color:var(--c);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}
+.cell .n{position:absolute;top:3px;left:5px;font-family:var(--f-mono);font-size:10px;color:var(--muted)}
+.cell svg{width:42%;height:42%}
+.cell .lbl{font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1}
+@media (max-width:560px){.cell .lbl{display:none}.cell svg{width:50%;height:50%}}
+.t-Q{--c:var(--quiz)} .t-F{--c:var(--friend)} .t-B{--c:var(--bact)} .t-V{--c:var(--virus)} .t-L{--c:var(--lab)} .t-C{--c:var(--carrier)} .t-S,.t-E{--c:var(--ink)}
+.cell.t-E{background:var(--ink);color:var(--bg)} .cell.t-E .n{color:var(--bg);opacity:.7}
+.cell.here{box-shadow:0 0 0 3px var(--c)}
+.tokens{position:absolute;inset:auto 2px 2px 2px;display:flex;justify-content:center;gap:1px;pointer-events:none}
+.tok{width:clamp(14px,2.6vw,22px);height:clamp(14px,2.6vw,22px);border-radius:50%;background:var(--pc);border:2px solid var(--surface);
+  box-shadow:0 1px 3px rgba(0,0,0,.35);color:#fff;font-size:clamp(8px,1.3vw,11px);font-weight:700;display:grid;place-items:center;transition:transform .2s}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;background:var(--c);display:inline-block}
+
+.bench{display:flex;flex-direction:column;gap:14px;min-width:0}
+.turnbox{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+.turnhead{display:flex;align-items:center;gap:10px}
+.turnhead .tok{width:30px;height:30px;font-size:14px}
+.turnhead h2{font-size:22px}
+.rollrow{display:flex;align-items:center;gap:14px}
+.die{width:64px;height:64px;border-radius:14px;background:var(--bg);border:2px solid var(--ink);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:9px;flex:none}
+.die b{width:10px;height:10px;border-radius:50%;background:var(--ink);place-self:center;visibility:hidden}
+.die b.on{visibility:visible}
+.die.rolling{animation:wob .12s linear infinite}
+@keyframes wob{0%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}100%{transform:rotate(-8deg)}}
+.hint{color:var(--muted);font-size:14px;margin:0}
+
+.teams{display:grid;gap:8px}
+.team{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.team.active{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--pc)}
+.team .tok{width:26px;height:26px;font-size:12px;flex:none}
+.team .meta{flex:1;min-width:0}
+.team .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team .pos{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.chip{font-family:var(--f-mono);font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.chip.vac{color:var(--friend)} .chip.abx{color:var(--bact)} .chip.sick{color:var(--virus)}
+
+.log{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.log h3{font-size:14px;font-family:var(--f-mono);font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.log ol{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px;max-height:220px;overflow:auto}
+.log li{border-top:1px dashed var(--line);padding-top:4px}
+.log li:first-child{border-top:0}
+
+/* card modal */
+.veil{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 55%,rgba(0,0,0,.55));display:grid;place-items:center;z-index:20;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.card{--c:var(--quiz);width:min(520px,100%);max-height:100%;overflow:auto;background:var(--surface);border-radius:18px;border:2px solid var(--c);
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:flip .35s ease-out}
+@keyframes flip{from{transform:translateY(14px) rotateX(18deg);opacity:0}to{transform:none;opacity:1}}
+.card .top{background:var(--c);color:var(--surface);padding:14px 18px;display:flex;align-items:center;gap:12px}
+.card .top svg{width:34px;height:34px;flex:none}
+.card .kind{font-family:var(--f-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.9}
+.card .top h2{font-size:24px}
+.card .body{padding:16px 18px 18px;display:grid;gap:12px}
+.card .facts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:0}
+.card .facts dt{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:3px}
+.card .facts dd{margin:0}
+.card p{margin:0}
+.q{font-weight:700;font-size:17px}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start}
+.opt .k{font-family:var(--f-mono);font-size:12px;color:var(--muted);padding-top:2px}
+.opt:hover:not(:disabled){border-color:var(--c)}
+.opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--surface))}
+.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--surface))}
+.opt:disabled{cursor:default}
+.verdict{border-radius:10px;padding:10px 12px;font-size:15px;background:var(--bg)}
+.verdict.good{box-shadow:inset 4px 0 0 var(--ok)} .verdict.badv{box-shadow:inset 4px 0 0 var(--bad)}
+.verdict strong{display:block;margin-bottom:2px}
+.effect{font-family:var(--f-display);font-weight:700;font-size:18px;color:var(--c)}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.actions .primary{background:var(--c);color:var(--surface)}
+.note{font-size:14px;color:var(--muted);border-left:3px solid var(--line);padding-left:10px}
+mark{background:color-mix(in srgb,var(--c) 18%,transparent);color:inherit;padding:0 3px;border-radius:3px;font-weight:700}
+
+/* reference pages */
+.page{display:grid;gap:18px;max-width:900px}
+.page h2{font-size:28px}
+.page p{max-width:68ch}
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:15px}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+thead th{font-family:var(--f-display);font-size:17px}
+th.b{color:var(--bact)} th.v{color:var(--virus)}
+tbody th{font-family:var(--f-mono);font-size:12px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.term{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;border-top:4px solid var(--c)}
+.term h3{font-size:17px;margin-bottom:3px}
+.term p{margin:0;font-size:14.5px;color:var(--muted)}
+.filter{display:flex;gap:6px;flex-wrap:wrap}
+.filter button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700}
+.filter button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rules{display:grid;gap:14px}
+.rule{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.rule .sw{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface));border:1.5px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.rule .sw svg{width:26px;height:26px}
+.rule h3{font-size:18px}
+.rule p{margin:2px 0 0;font-size:15px}
+.steps{margin:0;padding-left:20px;display:grid;gap:6px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="ic-Q" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.2 9.3a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1.1-1.4 2.1v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="ic-F" viewBox="0 0 24 24"><path d="M12 21v-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M12 12C12 7 8.5 4.5 4 4.5c0 4.5 3.5 7.5 8 7.5z" fill="currentColor" opacity=".85"/><path d="M12 14.5c0-4 3-6.5 8-6.5 0 4-3.5 6.5-8 6.5z" fill="currentColor"/></symbol>
+    <symbol id="ic-B" viewBox="0 0 24 24"><rect x="2" y="7.5" width="15" height="9" rx="4.5" fill="currentColor"/><path d="M17 12c1.6-2.2 2.6 2.2 4.2 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="12" r="1.3" fill="#fff" opacity=".8"/><circle cx="11.5" cy="11" r="1" fill="#fff" opacity=".6"/></symbol>
+    <symbol id="ic-V" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.3 5.3l2.8 2.8M15.9 15.9l2.8 2.8M18.7 5.3l-2.8 2.8M8.1 15.9l-2.8 2.8"/></g><g fill="currentColor"><circle cx="12" cy="2.5" r="1.4"/><circle cx="12" cy="21.5" r="1.4"/><circle cx="2.5" cy="12" r="1.4"/><circle cx="21.5" cy="12" r="1.4"/><circle cx="5.3" cy="5.3" r="1.3"/><circle cx="18.7" cy="18.7" r="1.3"/><circle cx="18.7" cy="5.3" r="1.3"/><circle cx="5.3" cy="18.7" r="1.3"/></g><polygon points="12,6.5 16.8,9.2 16.8,14.8 12,17.5 7.2,14.8 7.2,9.2" fill="currentColor"/></symbol>
+    <symbol id="ic-L" viewBox="0 0 24 24"><path d="M9 2.5h6M10 2.5v6.2L4.6 18.2A2 2 0 0 0 6.3 21h11.4a2 2 0 0 0 1.7-2.8L14 8.7V2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6.6 15h10.8l1.6 3.2a1 1 0 0 1-.9 1.5H5.9a1 1 0 0 1-.9-1.5z" fill="currentColor"/></symbol>
+    <symbol id="ic-C" viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="2" ry="6" fill="currentColor"/><circle cx="12" cy="6" r="2" fill="currentColor"/><path d="M12 4.5 12 1" stroke="currentColor" stroke-width="1.4"/><ellipse cx="7" cy="9.5" rx="4.5" ry="2" transform="rotate(-25 7 9.5)" fill="currentColor" opacity=".45"/><ellipse cx="17" cy="9.5" rx="4.5" ry="2" transform="rotate(25 17 9.5)" fill="currentColor" opacity=".45"/><path d="M10.5 12 5 15.5 3 20M13.5 12l5.5 3.5 2 4.5M10.5 15 7 20M13.5 15l3.5 5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></symbol>
+    <symbol id="ic-S" viewBox="0 0 24 24"><path d="M6 21V3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 4h11l-2.5 4L17 12H6z" fill="currentColor"/></symbol>
+    <symbol id="ic-E" viewBox="0 0 24 24"><path d="M7 4h10v4a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9.5 17h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">Chapter 2 · Microorganisms</div>
+      <h1><span class="f">Friend</span> or <span class="o">Foe</span></h1>
+      <p class="sub">A board game about bacteria, viruses and other microbes for 2 or 3 teams on one screen.</p>
+    </div>
+    <div class="mono" style="color:var(--muted)">Slide 02 · ×400 · Gram stain</div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-play" data-tab="play" aria-selected="true">Play</button>
+    <button role="tab" id="tab-rules" data-tab="rules" aria-selected="false">How to play</button>
+    <button role="tab" id="tab-compare" data-tab="compare" aria-selected="false">Bacteria vs viruses</button>
+    <button role="tab" id="tab-terms" data-tab="terms" aria-selected="false">Key terms</button>
+  </nav>
+
+  <main id="view"></main>
+</div>
+
+<div class="veil" id="veil" hidden><div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle"></div></div>
+
+<script>
+/* ---------------- CONTENT ---------------- */
+const QUESTIONS = [
+ {q:"What do we call living organisms that are too small to be seen with the naked eye?",o:["Microorganisms","Decomposers","Carriers","Antibodies"],a:0,ex:"<mark>Microorganisms</mark> (microbes) can only be seen through a <mark>microscope</mark>."},
+ {q:"Which instrument do we need to see most microorganisms?",o:["Telescope","Microscope","Periscope","Mirror"],a:1,ex:"A <mark>microscope</mark> magnifies tiny objects. Viruses are so small they need an electron microscope."},
+ {q:"Microorganisms are put into four major groups. Which list is correct?",o:["Bacteria, fungi, protozoa, algae","Bacteria, insects, worms, algae","Fungi, mosses, ferns, protozoa","Yeast, bread, curd, algae"],a:0,ex:"The four groups are <mark>bacteria</mark>, <mark>fungi</mark>, <mark>protozoa</mark> and <mark>algae</mark>. <mark>Viruses</mark> are microscopic too, but they are treated separately."},
+ {q:"Why are viruses different from all other microorganisms?",o:["They make their own food","They reproduce only inside the cells of a host organism","They are always multicellular","They can be seen without a microscope"],a:1,ex:"A <mark>virus</mark> can only multiply inside a living <mark>host</mark> cell (bacterium, plant or animal)."},
+ {q:"Outside a living cell, a virus…",o:["grows and eats food","cannot reproduce and behaves like a non-living particle","turns into a bacterium","makes its own antibiotics"],a:1,ex:"Outside a host a <mark>virus</mark> is inactive. That is why viruses are said to be on the border between living and non-living."},
+ {q:"What is a rod-shaped bacterium called?",o:["Coccus","Spirillum","Bacillus","Spore"],a:2,ex:"Bacteria shapes: <mark>coccus</mark> = round, <mark>bacillus</mark> = rod, <mark>spirillum</mark> = spiral."},
+ {q:"How do bacteria usually reproduce?",o:["Binary fission (one cell splits into two)","Only inside host cells","By making seeds","By pollination"],a:0,ex:"Bacteria multiply by <mark>binary fission</mark>. In good conditions they can divide every 20 minutes."},
+ {q:"Which statement about bacteria is TRUE?",o:["All bacteria are harmful","Bacteria have no cell wall","Bacteria are single-celled and have no true nucleus","Bacteria can live only inside a host"],a:2,ex:"<mark>Bacteria</mark> are <mark>unicellular</mark>, have a <mark>cell wall</mark>, and their genetic material is not inside a nucleus. Many are helpful."},
+ {q:"Which bacterium turns milk into curd?",o:["Rhizobium","Lactobacillus","Bacillus anthracis","Vibrio cholerae"],a:1,ex:"<mark>Lactobacillus</mark> multiplies in milk and sets it into curd."},
+ {q:"Why does bread dough rise when yeast is added?",o:["Yeast releases oxygen","Yeast respires and releases carbon dioxide gas","Yeast adds water","Yeast cools the dough"],a:1,ex:"<mark>Yeast</mark> respires and produces <mark>carbon dioxide</mark>. The gas bubbles fill the dough and make it soft and spongy."},
+ {q:"The conversion of sugar into alcohol by yeast is called…",o:["Fermentation","Pasteurisation","Nitrogen fixation","Vaccination"],a:0,ex:"This process is <mark>fermentation</mark>. It is used to make alcohol and wine on a large scale."},
+ {q:"Who discovered fermentation in 1857?",o:["Alexander Fleming","Edward Jenner","Louis Pasteur","Robert Koch"],a:2,ex:"<mark>Louis Pasteur</mark> discovered fermentation in 1857."},
+ {q:"Penicillin was discovered by Alexander Fleming in 1929. It was obtained from…",o:["a virus","a mould (fungus)","a protozoan","an alga"],a:1,ex:"Fleming noticed that the mould <mark>Penicillium</mark> stopped bacteria from growing. <mark>Penicillin</mark> was the first <mark>antibiotic</mark>."},
+ {q:"Which of these is an antibiotic?",o:["Streptomycin","Sodium benzoate","Vinegar","Insulin"],a:0,ex:"<mark>Streptomycin</mark>, <mark>tetracycline</mark> and <mark>erythromycin</mark> are antibiotics made from bacteria and fungi."},
+ {q:"Why should you NOT take antibiotics for a cold or flu?",o:["They taste bad","Colds and flu are caused by viruses, and antibiotics do not work on viruses","Antibiotics only work on plants","A cold lasts only one hour"],a:1,ex:"<mark>Antibiotics</mark> kill or stop <mark>bacteria</mark>. They have no effect on <mark>viruses</mark>."},
+ {q:"What is the correct way to use antibiotics?",o:["Take them for every illness","Take them only on a doctor's advice and finish the full course","Share them with friends","Stop as soon as you feel a little better"],a:1,ex:"Taking antibiotics when not needed makes them work less well later, and can also kill helpful bacteria in the body."},
+ {q:"A vaccine contains…",o:["dead or weakened microbes","strong live microbes","antibiotics","sugar and yeast"],a:0,ex:"A <mark>vaccine</mark> contains dead or weakened microbes. The body makes <mark>antibodies</mark> and remembers how to fight that microbe. This is <mark>immunity</mark>."},
+ {q:"What does our body produce to fight microbes that enter it?",o:["Antibiotics","Antibodies","Spores","Toxins"],a:1,ex:"<mark>Antibodies</mark> are made by our own body. <mark>Antibiotics</mark> are medicines made from microbes. Don't mix them up!"},
+ {q:"Who discovered the vaccine for smallpox in 1798?",o:["Edward Jenner","Louis Pasteur","Alexander Fleming","Robert Koch"],a:0,ex:"<mark>Edward Jenner</mark> made the first vaccine, against <mark>smallpox</mark>."},
+ {q:"Which disease has been completely wiped out worldwide thanks to vaccination?",o:["Smallpox","Malaria","Common cold","Typhoid"],a:0,ex:"<mark>Smallpox</mark> was eradicated through worldwide <mark>vaccination</mark>. Polio is close to being eradicated too."},
+ {q:"Disease-causing microorganisms are called…",o:["Decomposers","Pathogens","Carriers","Hosts"],a:1,ex:"<mark>Pathogens</mark> are microbes that cause disease in humans, animals or plants."},
+ {q:"Diseases that spread from an infected person to a healthy person through air, water, food or contact are…",o:["Communicable diseases","Deficiency diseases","Genetic diseases","Allergies"],a:0,ex:"These are <mark>communicable diseases</mark>, for example cholera, common cold, chickenpox and tuberculosis."},
+ {q:"A housefly sitting on uncovered food can spread germs. The housefly is acting as a…",o:["Pathogen","Carrier","Decomposer","Vaccine"],a:1,ex:"A <mark>carrier</mark> carries pathogens from one place to another without being the cause of the disease."},
+ {q:"Which insect carries the malaria parasite?",o:["Housefly","Female Anopheles mosquito","Honeybee","Aedes mosquito"],a:1,ex:"The female <mark>Anopheles</mark> mosquito carries <mark>malaria</mark>. The <mark>Aedes</mark> mosquito carries the <mark>dengue</mark> virus."},
+ {q:"Malaria is caused by a…",o:["Bacterium","Virus","Protozoan","Fungus"],a:2,ex:"Malaria is caused by a <mark>protozoan</mark> (Plasmodium). Amoebic dysentery is also caused by a protozoan."},
+ {q:"Which of these diseases is caused by a VIRUS?",o:["Tuberculosis","Typhoid","Polio","Cholera"],a:2,ex:"<mark>Polio</mark> is viral. TB, typhoid and cholera are caused by <mark>bacteria</mark>."},
+ {q:"Which of these diseases is caused by BACTERIA?",o:["Measles","Chickenpox","Tuberculosis","Common cold"],a:2,ex:"<mark>Tuberculosis</mark> is bacterial. Measles, chickenpox and the common cold are caused by <mark>viruses</mark>."},
+ {q:"Anthrax, a dangerous disease of humans and cattle, is caused by…",o:["a virus","a bacterium (Bacillus anthracis)","a protozoan","a fungus"],a:1,ex:"<mark>Robert Koch</mark> discovered the anthrax bacterium, <mark>Bacillus anthracis</mark>, in 1876."},
+ {q:"Foot and mouth disease of cattle is caused by a…",o:["Virus","Bacterium","Fungus","Protozoan"],a:0,ex:"<mark>Foot and mouth disease</mark> is a viral disease of cattle."},
+ {q:"Citrus canker, a disease of lemon and orange plants, is caused by…",o:["Bacteria","A virus","A fungus","Insects"],a:0,ex:"Plant diseases: <mark>citrus canker</mark> = bacteria, <mark>rust of wheat</mark> = fungus, <mark>yellow vein mosaic of okra</mark> = virus."},
+ {q:"Yellow vein mosaic of okra (bhindi) is caused by…",o:["Bacteria","A virus","A fungus","A protozoan"],a:1,ex:"It is a viral plant disease, spread by insects."},
+ {q:"Which bacterium lives in the root nodules of legumes and fixes nitrogen?",o:["Lactobacillus","Rhizobium","Clostridium","Yeast"],a:1,ex:"<mark>Rhizobium</mark> lives in the <mark>root nodules</mark> of beans and peas and changes nitrogen from the air into a form plants can use."},
+ {q:"Besides Rhizobium, which microbes in the soil can fix nitrogen from the air?",o:["Blue-green algae (cyanobacteria)","Yeast","Amoeba","Bread mould"],a:0,ex:"<mark>Blue-green algae</mark> fix nitrogen and make the soil more fertile. This is part of the <mark>nitrogen cycle</mark>."},
+ {q:"Microbes that break down dead plants and animals into simple substances are…",o:["Pathogens","Decomposers","Carriers","Vaccines"],a:1,ex:"<mark>Decomposers</mark> turn dead matter into <mark>manure</mark> and return nutrients to the soil. They keep the environment clean."},
+ {q:"In pasteurisation, milk is heated to about ___ for 15–30 seconds and then quickly chilled.",o:["40 °C","70 °C","100 °C","150 °C"],a:1,ex:"<mark>Pasteurisation</mark>, named after Louis Pasteur, kills most microbes in milk without boiling it."},
+ {q:"Which chemicals are commonly used to preserve jams and pickles?",o:["Sodium benzoate and sodium metabisulphite","Penicillin and streptomycin","Oxygen and carbon dioxide","Water and yeast"],a:0,ex:"These are <mark>chemical preservatives</mark>: <mark>sodium benzoate</mark> and <mark>sodium metabisulphite</mark>."},
+ {q:"Why does adding salt or sugar preserve food?",o:["It adds colour","It removes water, so microbes cannot grow","It feeds the microbes","It adds vitamins"],a:1,ex:"<mark>Salt</mark> preserves meat, fish and raw mango. <mark>Sugar</mark> preserves jams and jellies. Both reduce moisture."},
+ {q:"Pickles last a long time because they are kept in…",o:["Oil and vinegar","Plain water","Milk","Yeast"],a:0,ex:"Bacteria cannot live in <mark>oil and vinegar</mark>, so pickles do not spoil quickly."},
+ {q:"Poisonous substances that some microbes produce in food are called…",o:["Toxins","Antibodies","Vaccines","Spores"],a:0,ex:"<mark>Toxins</mark> in spoiled food cause <mark>food poisoning</mark>."},
+ {q:"Which of these is an alga?",o:["Amoeba","Spirogyra","Penicillium","Lactobacillus"],a:1,ex:"<mark>Spirogyra</mark> and <mark>Chlamydomonas</mark> are algae. They make their own food by photosynthesis."},
+ {q:"Amoeba and Paramecium belong to which group?",o:["Bacteria","Algae","Protozoa","Fungi"],a:2,ex:"<mark>Amoeba</mark> and <mark>Paramecium</mark> are <mark>protozoa</mark>."},
+ {q:"Bread mould, Penicillium and Aspergillus belong to which group?",o:["Fungi","Bacteria","Viruses","Algae"],a:0,ex:"They are <mark>fungi</mark>. Fungi can be <mark>multicellular</mark>."},
+ {q:"Which microorganism is used on a large scale to make alcohol and wine?",o:["Yeast","Rhizobium","Amoeba","A virus"],a:0,ex:"<mark>Yeast</mark> is grown on natural sugars in grains, grapes and fruit juices to make alcohol and wine."},
+ {q:"Where can microorganisms live?",o:["Only in water","Only inside animals","Almost everywhere: ice, hot springs, deserts, soil and inside our bodies","Only in laboratories"],a:2,ex:"Microbes live in all kinds of environments, from icy cold to hot springs, and inside other living things."},
+ {q:"Hepatitis A is caused by a virus. How does it mainly spread?",o:["Through contaminated water and food","Through mosquito bites","Through soil","Through sunlight"],a:0,ex:"<mark>Hepatitis A</mark> spreads through contaminated water. Drinking boiled water helps prevent it."},
+ {q:"Which of these is multicellular?",o:["Bread mould (a fungus)","Amoeba","Lactobacillus","Chlamydomonas"],a:0,ex:"Bacteria and protozoa are <mark>unicellular</mark>. Many fungi and some algae are <mark>multicellular</mark>."},
+];
+
+const FRIENDS = [
+ {t:"Lactobacillus",org:"Bacterium",fact:"Turns milk into <mark>curd</mark>. Also found in cheese and pickles.",n:2},
+ {t:"Yeast",org:"Fungus",fact:"Releases <mark>carbon dioxide</mark> that makes bread and cakes rise, and turns sugar into alcohol by <mark>fermentation</mark>.",n:2},
+ {t:"Rhizobium",org:"Bacterium",fact:"Lives in the <mark>root nodules</mark> of peas and beans and fixes nitrogen from the air. Free fertiliser!",n:3},
+ {t:"Blue-green algae",org:"Cyanobacteria",fact:"<mark>Fix nitrogen</mark> straight from the air and make the soil more fertile.",n:2},
+ {t:"Decomposers",org:"Bacteria and fungi",fact:"Break down dead plants and animals into <mark>manure</mark>, cleaning up the environment.",n:2},
+ {t:"Penicillium",org:"Fungus (mould)",fact:"In 1929 <mark>Alexander Fleming</mark> found that this mould makes <mark>penicillin</mark>, the first antibiotic.",n:3},
+ {t:"Streptomyces",org:"Bacterium",fact:"Gives us the antibiotic <mark>streptomycin</mark>. Tetracycline and erythromycin also come from microbes.",n:2},
+ {t:"Vaccine makers",org:"Weakened microbes",fact:"Dead or weakened microbes are used to make <mark>vaccines</mark> that train the body to make <mark>antibodies</mark>.",n:2},
+ {t:"Vinegar microbes",org:"Bacteria",fact:"Microbes are used to produce <mark>acetic acid</mark> (vinegar) on a large scale.",n:1},
+ {t:"Chlamydomonas",org:"Alga",fact:"Algae make their own food by photosynthesis and release oxygen into water.",n:1},
+];
+
+/* kind: B bacterium, V virus, C carrier / other microbe. pen: number of spaces back, or "skip". vac: a vaccine exists */
+const BACTERIA = [
+ {t:"Tuberculosis (TB)",cause:"Bacterium <i>Mycobacterium tuberculosis</i>",spread:"Air, when an infected person coughs or sneezes",pen:4,vac:true,
+  dq:"How does TB mainly spread?",do:["Through the air from coughs and sneezes","Through mosquito bites","Through eating curd"],da:0},
+ {t:"Cholera",cause:"Bacterium <i>Vibrio cholerae</i>",spread:"Contaminated water and food",pen:3,vac:true,
+  dq:"What is the best way to avoid cholera?",do:["Drink boiled, clean water and keep food covered","Stay out of sunlight","Eat more sugar"],da:0},
+ {t:"Typhoid",cause:"Bacterium <i>Salmonella typhi</i>",spread:"Contaminated water",pen:3,vac:true,
+  dq:"Typhoid is caused by a…",do:["Bacterium","Virus","Fungus"],da:0},
+ {t:"Anthrax",cause:"Bacterium <i>Bacillus anthracis</i>",spread:"Infected cattle and animal products",pen:3,vac:true,
+  dq:"Who discovered the anthrax bacterium in 1876?",do:["Robert Koch","Edward Jenner","Alexander Fleming"],da:0},
+ {t:"Citrus canker",cause:"Bacterium",spread:"Air and water, attacks lemon and orange plants",pen:2,vac:false,
+  dq:"Citrus canker is a disease of…",do:["Lemon and orange plants","Wheat","Cattle"],da:0},
+ {t:"Food poisoning",cause:"Bacteria such as <i>Clostridium botulinum</i> that release <b>toxins</b>",spread:"Spoiled food",pen:2,vac:false,
+  dq:"Which of these helps stop food from spoiling?",do:["Refrigeration, salting and pasteurisation","Leaving food in a warm room","Keeping food uncovered"],da:0},
+];
+const VIRUSES = [
+ {t:"Common cold",cause:"Virus",spread:"Air: tiny droplets from coughs and sneezes",pen:2,vac:false,
+  dq:"Can antibiotics cure a common cold?",do:["No, it is caused by a virus","Yes, any antibiotic works","Only penicillin works"],da:0},
+ {t:"Influenza (flu)",cause:"Virus",spread:"Air",pen:3,vac:true,
+  dq:"What should you do when you sneeze?",do:["Cover your nose and mouth with a handkerchief","Sneeze on your friends","Nothing"],da:0},
+ {t:"Measles",cause:"Virus",spread:"Air",pen:"skip",vac:true,
+  dq:"Measles is caused by a…",do:["Virus","Bacterium","Protozoan"],da:0},
+ {t:"Chickenpox",cause:"Virus",spread:"Air and contact",pen:"skip",vac:true,
+  dq:"Chickenpox is a communicable disease. This means…",do:["It spreads from an infected person to a healthy person","It is caused by poor diet","It cannot spread"],da:0},
+ {t:"Polio",cause:"Virus",spread:"Air and contaminated water",pen:4,vac:true,
+  dq:"How are children protected from polio?",do:["Polio vaccine drops","Antibiotic tablets","Eating more curd"],da:0},
+ {t:"Hepatitis A",cause:"Virus",spread:"Contaminated water",pen:3,vac:true,
+  dq:"Which habit helps prevent Hepatitis A?",do:["Drinking boiled water","Drinking water from a pond","Skipping meals"],da:0},
+ {t:"Foot and mouth disease",cause:"Virus",spread:"Between cattle",pen:2,vac:true,
+  dq:"Foot and mouth disease affects…",do:["Cattle","Lemon trees","Wheat"],da:0},
+ {t:"Yellow vein mosaic of okra",cause:"Virus",spread:"Insects carry it between okra (bhindi) plants",pen:2,vac:false,
+  dq:"Yellow vein mosaic of okra is caused by a…",do:["Virus","Fungus","Bacterium"],da:0},
+];
+const CARRIERS = [
+ {t:"Malaria",cause:"Protozoan (Plasmodium)",spread:"Carried by the female <b>Anopheles</b> mosquito",pen:3,
+  dq:"How can you keep mosquitoes away?",do:["Use mosquito nets and don't let water collect around the house","Keep water in old tyres and coolers","Leave doors open at dusk"],da:0},
+ {t:"Dengue",cause:"Virus",spread:"Carried by the <b>Aedes</b> mosquito",pen:3,
+  dq:"Mosquitoes breed in…",do:["Stagnant water","Hot sand","Dry bread"],da:0},
+ {t:"Housefly",cause:"Carries many kinds of germs",spread:"Sits on garbage, then on uncovered food",pen:2,
+  dq:"How do we stop houseflies from spreading germs?",do:["Keep food covered and garbage closed","Leave food out to cool","Feed the flies"],da:0},
+ {t:"Rust of wheat",cause:"Fungus",spread:"Air and seeds",pen:2,
+  dq:"Rust of wheat is caused by a…",do:["Fungus","Virus","Bacterium"],da:0},
+ {t:"Amoebic dysentery",cause:"Protozoan (Entamoeba)",spread:"Contaminated water and food",pen:2,
+  dq:"Amoebic dysentery is caused by a…",do:["Protozoan","Virus","Alga"],da:0},
+];
+
+const TERMS = [
+ ["Microorganism","Living thing too small to see without a microscope. Also called a microbe.","Q"],
+ ["Microscope","Instrument that magnifies tiny objects so we can see microbes.","Q"],
+ ["Bacteria","Single-celled microbes with a cell wall and no true nucleus. Some help us, some cause disease.","B"],
+ ["Virus","Tiny particle of genetic material inside a protein coat. Reproduces only inside a host cell.","V"],
+ ["Fungi","Group including yeast, bread mould, Penicillium and Aspergillus.","F"],
+ ["Protozoa","Single-celled microbes such as Amoeba and Paramecium. Some cause malaria and dysentery.","C"],
+ ["Algae","Microbes that make their own food, e.g. Chlamydomonas and Spirogyra.","F"],
+ ["Unicellular / multicellular","Made of one cell (bacteria, protozoa) or many cells (many fungi and algae).","Q"],
+ ["Coccus · Bacillus · Spirillum","Shapes of bacteria: round, rod and spiral.","B"],
+ ["Binary fission","How bacteria reproduce: one cell splits into two.","B"],
+ ["Host","Living organism a virus or parasite lives in and uses to multiply.","V"],
+ ["Pathogen","A microbe that causes disease.","B"],
+ ["Communicable disease","Disease that spreads from an infected person to a healthy one through air, water, food or contact.","V"],
+ ["Carrier","Animal that carries pathogens, e.g. housefly, Anopheles mosquito (malaria), Aedes mosquito (dengue).","C"],
+ ["Antibiotic","Medicine made from microbes that kills or stops bacteria. Useless against viruses.","L"],
+ ["Penicillin","First antibiotic, discovered by Alexander Fleming in 1929 from the mould Penicillium.","L"],
+ ["Antibodies","Substances our own body makes to fight microbes that enter it.","L"],
+ ["Vaccine","Dead or weakened microbes that train the body to make antibodies.","L"],
+ ["Immunity","The body's ability to fight off a microbe it has met before.","L"],
+ ["Edward Jenner","Developed the smallpox vaccine in 1798.","L"],
+ ["Louis Pasteur","Discovered fermentation in 1857. Pasteurisation is named after him.","L"],
+ ["Robert Koch","Discovered the anthrax bacterium, Bacillus anthracis, in 1876.","L"],
+ ["Fermentation","Yeast converting sugar into alcohol (and carbon dioxide).","F"],
+ ["Lactobacillus","Bacterium that turns milk into curd.","F"],
+ ["Yeast","Fungus used in baking and to make alcohol and wine.","F"],
+ ["Rhizobium","Bacterium in the root nodules of legumes that fixes nitrogen.","F"],
+ ["Nitrogen fixation","Changing nitrogen from the air into compounds plants can use. Done by Rhizobium and blue-green algae.","F"],
+ ["Nitrogen cycle","The movement of nitrogen between air, soil, plants and animals, helped by bacteria.","F"],
+ ["Decomposers","Microbes that break down dead matter into manure.","F"],
+ ["Toxins","Poisons some microbes make in food, causing food poisoning.","B"],
+ ["Food preservation","Keeping food safe with salt, sugar, oil and vinegar, heating, cooling, and airtight packing.","Q"],
+ ["Pasteurisation","Heating milk to about 70 °C for 15–30 s, then chilling it quickly.","Q"],
+ ["Chemical preservatives","Sodium benzoate and sodium metabisulphite, used in jams, pickles and squashes.","Q"],
+ ["Plant diseases","Citrus canker (bacteria), rust of wheat (fungus), yellow vein mosaic of okra (virus).","C"],
+];
+
+const KIND = {
+ Q:{name:"Quiz",label:"Quiz"}, F:{name:"Friendly microbe",label:"Friend"}, B:{name:"Bacteria attack",label:"Bacteria"},
+ V:{name:"Virus attack",label:"Virus"}, L:{name:"Lab",label:"Lab"}, C:{name:"Carrier & co.",label:"Carrier"},
+ S:{name:"Start",label:"Start"}, E:{name:"Healthy finish",label:"Finish"}
+};
+const LAYOUT = "SQFBQLVQFCQBLVQFQBVLQFCQVBQLFVQBQFVLBQVE".split("");
+const LAST = LAYOUT.length-1;
+const COLORS = ["var(--p1)","var(--p2)","var(--p3)"];
+const DEFAULT_NAMES = ["Team Yeast","Team Rhizobium","Team Penicillium"];
+const MAXSHIELD = 2;
+
+/* ---------------- STATE ---------------- */
+let S = freshState();
+function freshState(){return {tab:"play",phase:"setup",count:2,names:DEFAULT_NAMES.slice(),players:[],turn:0,decks:{},log:[],die:1,winner:null,termFilter:"all"}}
+
+const $ = s=>document.querySelector(s);
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sleep = ms=>new Promise(r=>setTimeout(r,ms));
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const DECK_SRC = {Q:QUESTIONS,F:FRIENDS,B:BACTERIA,V:VIRUSES,C:CARRIERS};
+function draw(k){
+  let d=S.decks[k];
+  if(!d||d.i>=d.order.length){d={order:shuffle([...DECK_SRC[k].keys()]),i:0};S.decks[k]=d}
+  return DECK_SRC[k][d.order[d.i++]];
+}
+const cur = ()=>S.players[S.turn];
+function log(msg){S.log.unshift(msg);S.log=S.log.slice(0,30)}
+function cellRC(i){const r=Math.floor(i/8),c=r%2===0?i%8:7-i%8;return [r+1,c+1]}
+function tokenHTML(p,i){return `<span class="tok" style="--pc:${p.color}" title="${esc(p.name)}">${esc(p.name.replace(/^Team\s+/i,"").charAt(0).toUpperCase()||i+1)}</span>`}
+
+/* ---------------- RENDER ---------------- */
+function render(){
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===S.tab)));
+  const v=$("#view");
+  if(S.tab==="rules") v.innerHTML=rulesHTML();
+  else if(S.tab==="compare") v.innerHTML=compareHTML();
+  else if(S.tab==="terms") v.innerHTML=termsHTML();
+  else v.innerHTML = S.phase==="setup" ? setupHTML() : gameHTML();
+}
+
+function setupHTML(){
+  let rows="";
+  for(let i=0;i<S.count;i++) rows+=`<label for="name${i}">${tokenHTML({color:COLORS[i],name:S.names[i]||String(i+1)},i)}<input id="name${i}" data-name="${i}" maxlength="22" value="${esc(S.names[i])}" aria-label="Team ${i+1} name"></label>`;
+  return `<section class="setup">
+    <div><div class="eyebrow">New game</div><h2>Set up your teams</h2></div>
+    <div style="display:grid;gap:8px"><strong>How many teams?</strong>
+      <div class="seg" role="group" aria-label="Number of teams">
+        <button data-count="2" aria-pressed="${S.count===2}">2 teams</button>
+        <button data-count="3" aria-pressed="${S.count===3}">3 teams</button>
+      </div></div>
+    <div class="names">${rows}</div>
+    <p class="hint">Race from Start to the Healthy finish on space ${LAST}. Friendly microbes push you ahead, bacteria and viruses knock you back. Collect Vaccines and Antibiotics in the Lab to protect yourself. Read <a href="#" data-tab-link="rules">How to play</a> first if it's your first game.</p>
+    <div><button class="primary" data-act="start">Start game</button></div>
+  </section>`;
+}
+
+function gameHTML(){
+  let cells="";
+  LAYOUT.forEach((t,i)=>{
+    const [r,c]=cellRC(i);
+    const here=S.players.filter(p=>p.pos===i);
+    const isCur = cur() && cur().pos===i && S.phase!=="over";
+    cells+=`<div class="cell t-${t}${isCur?" here":""}" style="grid-row:${r};grid-column:${c}" title="${i}: ${KIND[t].name}">
+      <span class="n">${i}</span><svg aria-hidden="true"><use href="#ic-${t}"/></svg><span class="lbl">${KIND[t].label}</span>
+      <div class="tokens">${here.map(p=>tokenHTML(p,S.players.indexOf(p))).join("")}</div></div>`;
+  });
+  const legend=["Q","F","B","V","C","L"].map(k=>`<span class="t-${k}"><i></i>${KIND[k].name}</span>`).join("");
+  const p=cur();
+  const pips={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[S.die];
+  const die=`<div class="die" id="die" aria-label="Die shows ${S.die}">${[...Array(9)].map((_,i)=>`<b class="${pips.includes(i)?"on":""}"></b>`).join("")}</div>`;
+  const teams=S.players.map((q,i)=>`<div class="team${i===S.turn&&S.phase!=="over"?" active":""}" style="--pc:${q.color}">
+      ${tokenHTML(q,i)}<div class="meta"><div class="nm">${esc(q.name)}</div><div class="pos">Space ${q.pos} / ${LAST} · ${q.right} correct</div></div>
+      <div class="chips">${q.vac?`<span class="chip vac">Vaccine ×${q.vac}</span>`:""}${q.abx?`<span class="chip abx">Antibiotic ×${q.abx}</span>`:""}${q.skip?`<span class="chip sick">In bed</span>`:""}</div></div>`).join("");
+  const busy=S.phase!=="roll";
+  return `<section class="game">
+    <div class="slide"><div class="board" role="img" aria-label="Game board with ${LAYOUT.length} spaces">${cells}</div><div class="legend">${legend}</div></div>
+    <aside class="bench">
+      <div class="turnbox">
+        ${S.phase==="over"
+          ? `<div class="turnhead">${tokenHTML(S.winner,0)}<h2>${esc(S.winner.name)} wins!</h2></div><div class="actions"><button class="primary" data-act="again">Play again</button><button class="ghost" data-act="new">New teams</button></div>`
+          : `<div class="turnhead">${tokenHTML(p,S.turn)}<div><div class="eyebrow">Now playing</div><h2>${esc(p.name)}</h2></div></div>
+             <div class="rollrow">${die}<div style="display:grid;gap:6px"><button class="primary" data-act="roll" ${busy?"disabled":""}>Roll the die</button><span class="hint">${busy?"Finish the card first.":"Pass the device to this team."}</span></div></div>`}
+      </div>
+      <div class="teams">${teams}</div>
+      <div class="log"><h3>Lab notebook</h3><ol>${S.log.map(l=>`<li>${l}</li>`).join("")||"<li>No moves yet. Roll to begin.</li>"}</ol></div>
+      <button class="ghost" data-act="new" style="justify-self:start">End game</button>
+    </aside></section>`;
+}
+
+function rulesHTML(){
+  const r=(k,h,t)=>`<div class="rule t-${k}"><div class="sw"><svg><use href="#ic-${k}"/></svg></div><div><h3>${h}</h3><p>${t}</p></div></div>`;
+  return `<section class="page">
+   <div><div class="eyebrow">Rules</div><h2>How to play</h2></div>
+   <p>Two or three teams share one screen. Each team is a microbe scientist racing to the <b>Healthy finish</b> on space ${LAST}. Teams take turns: press <b>Roll the die</b>, move, then do what the space says. The first team to reach space ${LAST} wins.</p>
+   <ol class="steps"><li>Pass the device to the team whose turn it is.</li><li>Roll and move. Read the card out loud so everyone learns.</li><li>Answer questions as a team. No textbook allowed!</li><li>Moves caused by a card do not trigger the space you land on.</li></ol>
+   <div class="rules">
+    ${r("Q","Quiz","Answer a question about Chapter 2. Correct: move ahead 2 spaces.")}
+    ${r("F","Friendly microbe","A helpful microbe like Lactobacillus or Rhizobium. Learn what it does and move ahead 1 to 3 spaces.")}
+    ${r("L","Lab","Answer a question. Correct: take a Vaccine or an Antibiotic shield. You can hold up to 2 of each.")}
+    ${r("B","Bacteria attack","A bacterial disease knocks you back. An <b>Antibiotic</b> blocks it. A <b>Vaccine</b> also blocks it if a vaccine exists for that disease.")}
+    ${r("V","Virus attack","A viral disease knocks you back or puts you in bed for a turn. <b>Antibiotics do not work on viruses!</b> Only a Vaccine blocks it, and only if a vaccine exists.")}
+    ${r("C","Carrier & co.","Mosquitoes, houseflies, protozoa and fungi. No shield helps: only good hygiene. Answer correctly to lose less.")}
+   </div>
+   <p><b>Fight back:</b> if you cannot or do not want to use a shield, answer the disease's question. Correct means your <b>antibodies</b> fight it off: go back only 1 space, or skip nothing. Wrong means the full penalty.</p>
+  </section>`;
+}
+
+function compareHTML(){
+  const rows=[
+   ["What it is","Single-celled living organism","Genetic material inside a protein coat"],
+   ["Size","Tiny; seen with an ordinary light microscope","Much smaller; needs an electron microscope"],
+   ["Alive?","Yes, carries out all life processes","Only shows life inside a host cell; inactive outside"],
+   ["Structure","Cell wall, cell membrane, cytoplasm, no true nucleus","No cell: genetic material + protein coat"],
+   ["Reproduction","Binary fission (splits into two)","Only inside the cells of a host"],
+   ["Shapes","Coccus (round), bacillus (rod), spirillum (spiral)","Many shapes, e.g. many-sided or spiky balls"],
+   ["Helpful examples","Lactobacillus (curd), Rhizobium (nitrogen fixation), decomposers, Streptomyces (antibiotics)","Weakened viruses are used to make vaccines"],
+   ["Diseases in humans","Tuberculosis, cholera, typhoid, food poisoning","Common cold, influenza, measles, chickenpox, polio, Hepatitis A, dengue"],
+   ["Diseases in animals & plants","Anthrax (cattle), citrus canker (plants)","Foot and mouth disease (cattle), yellow vein mosaic of okra"],
+   ["Treated with antibiotics?","Yes, on a doctor's advice","No. Antibiotics do not work on viruses"],
+   ["Prevention","Clean water, covered food, hygiene, vaccines (e.g. BCG for TB)","Vaccines, hygiene, covering coughs and sneezes"],
+  ];
+  return `<section class="page">
+   <div><div class="eyebrow">Study sheet</div><h2>Bacteria vs viruses</h2></div>
+   <p>The two stars of this game. Both are pathogens when they cause disease, but they are very different, and that difference decides which shield works in the game.</p>
+   <div class="tablewrap"><table><thead><tr><th></th><th class="b">Bacteria</th><th class="v">Viruses</th></tr></thead>
+   <tbody>${rows.map(r=>`<tr><th scope="row">${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</tbody></table></div>
+  </section>`;
+}
+
+function termsHTML(){
+  const groups=[["all","All"],["B","Bacteria & disease"],["V","Viruses & spread"],["F","Friendly microbes"],["L","Medicine & scientists"],["Q","General & food"],["C","Other microbes"]];
+  const list=TERMS.filter(t=>S.termFilter==="all"||t[2]===S.termFilter);
+  return `<section class="page">
+   <div><div class="eyebrow">Glossary · ${TERMS.length} terms</div><h2>Key terms</h2></div>
+   <div class="filter" role="group" aria-label="Filter terms">${groups.map(g=>`<button data-filter="${g[0]}" aria-pressed="${S.termFilter===g[0]}">${g[1]}</button>`).join("")}</div>
+   <div class="gloss">${list.map(t=>`<div class="term t-${t[2]}"><h3>${t[0]}</h3><p>${t[1]}</p></div>`).join("")}</div>
+  </section>`;
+}
+
+/* ---------------- CARD MODAL ---------------- */
+let cardCtx=null;
+function openCard(kindKey, html){
+  const card=$("#card");
+  card.className="card t-"+kindKey;
+  card.style.setProperty("--c",`var(--${{Q:"quiz",F:"friend",B:"bact",V:"virus",L:"lab",C:"carrier",E:"ink"}[kindKey]})`);
+  card.innerHTML=html; $("#veil").hidden=false;
+  const f=card.querySelector("button"); if(f) f.focus();
+}
+function closeCard(){$("#veil").hidden=true;$("#card").innerHTML="";cardCtx=null}
+function cardTop(k,kindLabel,title){return `<div class="top"><svg aria-hidden="true"><use href="#ic-${k}"/></svg><div><div class="kind">${kindLabel}</div><h2 id="cardTitle">${title}</h2></div></div>`}
+function optsHTML(opts){return `<div class="opts">${opts.map((o,i)=>`<button class="opt" data-opt="${i}"><span class="k">${"ABCD"[i]}</span><span>${o}</span></button>`).join("")}</div>`}
+
+function showQuiz(kind){
+  const q=draw("Q"); cardCtx={kind,q};
+  const intro = kind==="L" ? `<p class="note">Answer correctly to take a Vaccine or an Antibiotic shield.</p>` : `<p class="note">Correct: move ahead 2 spaces.</p>`;
+  openCard(kind, cardTop(kind, kind==="L"?"Lab · Space "+cur().pos:"Quiz · Space "+cur().pos, kind==="L"?"Lab experiment":"Quiz card")+
+    `<div class="body">${intro}<p class="q">${q.q}</p>${optsHTML(q.o)}<div id="after"></div></div>`);
+}
+
+function showFriend(){
+  const f=draw("F"); cardCtx={kind:"F",f};
+  openCard("F", cardTop("F","Friendly microbe · Space "+cur().pos, f.t)+
+   `<div class="body"><dl class="facts"><dt>Type</dt><dd>${f.org}</dd></dl><p>${f.fact}</p>
+    <div class="effect">Move ahead ${f.n} space${f.n>1?"s":""}</div>
+    <div class="actions"><button class="primary" data-act="friend">Move ahead ${f.n}</button></div></div>`);
+}
+
+function showFoe(kind){
+  const d=draw(kind); const p=cur(); cardCtx={kind,d};
+  const pen = d.pen==="skip" ? "Stay in bed: miss your next turn" : `Go back ${d.pen} spaces`;
+  let shields="", notes=[];
+  if(kind==="B"){
+    if(p.abx) shields+=`<button class="primary" data-act="use-abx">Use Antibiotic</button>`;
+    if(p.vac && d.vac) shields+=`<button class="primary" data-act="use-vac">Use Vaccine</button>`;
+    if(p.vac && !d.vac) notes.push("There is no vaccine for this disease, so your Vaccine can't help here.");
+  } else if(kind==="V"){
+    if(p.vac && d.vac) shields+=`<button class="primary" data-act="use-vac">Use Vaccine</button>`;
+    if(p.abx) notes.push("Your Antibiotic is useless here: <mark>antibiotics do not work on viruses</mark>.");
+    if(p.vac && !d.vac) notes.push("There is no vaccine for this disease, so your Vaccine can't help here.");
+  } else {
+    if(p.vac||p.abx) notes.push("Shields don't work against carriers. Only hygiene and prevention help.");
+  }
+  const label={B:"Bacteria attack",V:"Virus attack",C:"Carrier & co."}[kind];
+  openCard(kind, cardTop(kind, label+" · Space "+p.pos, d.t)+
+   `<div class="body"><dl class="facts"><dt>Caused by</dt><dd>${d.cause}</dd><dt>Spreads by</dt><dd>${d.spread}</dd>${kind!=="C"?`<dt>Vaccine</dt><dd>${d.vac?"Yes, a vaccine exists":"No vaccine"}</dd>`:""}</dl>
+    <div class="effect">${pen}</div>
+    ${notes.map(n=>`<p class="note">${n}</p>`).join("")}
+    <div class="actions">${shields}<button class="${shields?"ghost":"primary"}" data-act="fight">Fight back with a question</button></div>
+    <div id="after"></div></div>`);
+}
+
+function showDefense(){
+  const d=cardCtx.d;
+  const body=$("#card .body");
+  body.querySelector(".actions").remove();
+  body.querySelectorAll(".note").forEach(n=>n.remove());
+  $("#after").innerHTML=`<p class="note">Correct: your <mark>antibodies</mark> fight back and you lose less. Wrong: full penalty.</p><p class="q">${d.dq}</p>${optsHTML(d.do)}<div id="after2"></div>`;
+  $("#after .opt").focus();
+}
+
+function markOpts(container, chosen, right){
+  container.querySelectorAll(".opt").forEach(b=>{const i=+b.dataset.opt;b.disabled=true;if(i===right)b.classList.add("right");else if(i===chosen)b.classList.add("wrong")});
+}
+
+async function answer(i, btn){
+  const p=cur(); const k=cardCtx.kind;
+  if(k==="Q"||k==="L"){
+    const q=cardCtx.q, ok=i===q.a; cardCtx.ok=ok; if(ok)p.right++;
+    markOpts($("#card .body"), i, q.a);
+    let act;
+    if(k==="Q") act = ok?`<button class="primary" data-act="quiz-done">Move ahead 2</button>`:`<button class="primary" data-act="quiz-done">End turn</button>`;
+    else {
+      const fullV=p.vac>=MAXSHIELD, fullA=p.abx>=MAXSHIELD;
+      act = ok ? `<button class="primary" data-act="take-vac" ${fullV?"disabled":""}>Take Vaccine${fullV?" (full)":""}</button><button class="primary" data-act="take-abx" ${fullA?"disabled":""}>Take Antibiotic${fullA?" (full)":""}</button>${fullV&&fullA?`<button class="ghost" data-act="lab-done">End turn</button>`:""}` : `<button class="primary" data-act="lab-done">End turn</button>`;
+    }
+    $("#after").innerHTML=`<div class="verdict ${ok?"good":"badv"}"><strong>${ok?"Correct!":"Not quite. The answer is "+"ABCD"[q.a]+"."}</strong>${q.ex}</div><div class="actions">${act}</div>`;
+    log(`${esc(p.name)} ${ok?"answered correctly":"missed"} a ${k==="L"?"Lab":"Quiz"} question.`);
+    $("#after .actions button:not(:disabled)")?.focus();
+  } else {
+    const d=cardCtx.d, ok=i===d.da; cardCtx.ok=ok; if(ok)p.right++;
+    markOpts($("#after"), i, d.da);
+    const lesser = d.pen==="skip" ? "You don't need to stay in bed." : "Go back only 1 space.";
+    const full = d.pen==="skip" ? "Stay in bed: miss your next turn." : `Go back ${d.pen} spaces.`;
+    $("#after2").innerHTML=`<div class="verdict ${ok?"good":"badv"}"><strong>${ok?"Your antibodies fight back!":"The infection wins this round."}</strong>${ok?lesser:full}</div><div class="actions"><button class="primary" data-act="foe-done">Continue</button></div>`;
+    $("#after2 button").focus();
+  }
+}
+
+/* ---------------- GAME FLOW ---------------- */
+function startGame(keep){
+  if(!keep){
+    S.players=[];
+    for(let i=0;i<S.count;i++) S.players.push({name:(S.names[i]||"").trim()||DEFAULT_NAMES[i],color:COLORS[i]});
+  }
+  S.players.forEach(p=>Object.assign(p,{pos:0,vac:0,abx:0,skip:0,right:0}));
+  S.turn=0;S.decks={};S.log=[];S.die=1;S.winner=null;S.phase="roll";
+  log("Game started. "+S.players.map(p=>esc(p.name)).join(", ")+" are at Start.");
+  render();
+}
+
+async function roll(){
+  if(S.phase!=="roll")return;
+  S.phase="moving";render();
+  const die=$("#die"); die.classList.add("rolling");
+  const n=Math.floor(Math.random()*6)+1;
+  for(let i=0;i<(reduced?1:8);i++){S.die=i===7||reduced?n:Math.floor(Math.random()*6)+1;paintDie(die);await sleep(70)}
+  S.die=n;paintDie(die);die.classList.remove("rolling");
+  log(`${esc(cur().name)} rolled a ${n}.`);
+  await moveBy(n);
+  resolveSpace();
+}
+function paintDie(el){const pips={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[S.die];el.querySelectorAll("b").forEach((b,i)=>b.classList.toggle("on",pips.includes(i)));el.setAttribute("aria-label","Die shows "+S.die)}
+
+async function moveBy(n){
+  const p=cur(); const step=n>0?1:-1;
+  for(let i=0;i<Math.abs(n);i++){
+    const next=Math.max(0,Math.min(LAST,p.pos+step)); if(next===p.pos)break;
+    p.pos=next; renderBoardOnly(); await sleep(reduced?40:200);
+    if(p.pos===LAST)break;
+  }
+}
+function renderBoardOnly(){ if(S.tab==="play") render(); }
+
+function resolveSpace(){
+  const p=cur();
+  if(p.pos>=LAST) return win(p);
+  S.phase="card"; render();
+  const t=LAYOUT[p.pos];
+  if(t==="Q"||t==="L") showQuiz(t);
+  else if(t==="F") showFriend();
+  else if(t==="B"||t==="V"||t==="C") showFoe(t);
+  else nextTurn();
+}
+
+function win(p){
+  S.phase="over";S.winner=p;log(`<b>${esc(p.name)} reached the Healthy finish and wins!</b>`);render();
+  const rank=[...S.players].sort((a,b)=>b.pos-a.pos||b.right-a.right);
+  openCard("E", cardTop("E","Game over",esc(p.name)+" wins!")+
+   `<div class="body"><p>${esc(p.name)} beat the bacteria and viruses and reached the Healthy finish.</p>
+   <dl class="facts">${rank.map((q,i)=>`<dt>#${i+1}</dt><dd><b>${esc(q.name)}</b> · space ${q.pos} · ${q.right} correct answers</dd>`).join("")}</dl>
+   <div class="actions"><button class="primary" data-act="again">Play again</button><button class="ghost" data-act="close">Look at the board</button></div></div>`);
+  $("#card").style.setProperty("--c","var(--friend)");
+}
+
+async function finishCard(fn){
+  closeCard(); S.phase="moving"; render();
+  if(fn) await fn();
+  if(cur().pos>=LAST) return win(cur());
+  nextTurn();
+}
+function nextTurn(){
+  S.phase="roll";
+  for(let guard=0;guard<6;guard++){
+    S.turn=(S.turn+1)%S.players.length;
+    const p=cur();
+    if(p.skip>0){p.skip--;log(`${esc(p.name)} is sick in bed and misses this turn.`);continue}
+    break;
+  }
+  render();
+}
+
+/* ---------------- EVENTS ---------------- */
+document.addEventListener("click",async e=>{
+  const tab=e.target.closest("[data-tab]"); if(tab){S.tab=tab.dataset.tab;render();return}
+  const tl=e.target.closest("[data-tab-link]"); if(tl){e.preventDefault();S.tab=tl.dataset.tabLink;render();return}
+  const cnt=e.target.closest("[data-count]"); if(cnt){S.count=+cnt.dataset.count;render();return}
+  const flt=e.target.closest("[data-filter]"); if(flt){S.termFilter=flt.dataset.filter;render();return}
+  const opt=e.target.closest("[data-opt]"); if(opt&&!opt.disabled){answer(+opt.dataset.opt,opt);return}
+  const a=e.target.closest("[data-act]"); if(!a||a.disabled)return;
+  const p=cur(), act=a.dataset.act;
+  switch(act){
+    case "start": startGame(false); break;
+    case "again": closeCard(); startGame(true); break;
+    case "new": closeCard(); S.phase="setup"; render(); break;
+    case "close": closeCard(); break;
+    case "roll": roll(); break;
+    case "quiz-done": { const ok=cardCtx.ok; finishCard(ok?()=>moveBy(2):null); break; }
+    case "take-vac": p.vac++; log(`${esc(p.name)} took a Vaccine shield.`); finishCard(); break;
+    case "take-abx": p.abx++; log(`${esc(p.name)} took an Antibiotic shield.`); finishCard(); break;
+    case "lab-done": finishCard(); break;
+    case "friend": { const f=cardCtx.f; log(`${esc(p.name)} met ${f.t} and moved ahead ${f.n}.`); finishCard(()=>moveBy(f.n)); break; }
+    case "use-abx": p.abx--; log(`${esc(p.name)} used an Antibiotic against ${cardCtx.d.t}.`); finishCard(); break;
+    case "use-vac": p.vac--; log(`${esc(p.name)} was vaccinated against ${cardCtx.d.t}.`); finishCard(); break;
+    case "fight": showDefense(); break;
+    case "foe-done": {
+      const d=cardCtx.d, ok=cardCtx.ok;
+      if(d.pen==="skip"){
+        if(!ok){p.skip=1;log(`${esc(p.name)} caught ${d.t} and must stay in bed.`)}
+        else log(`${esc(p.name)} fought off ${d.t}.`);
+        finishCard();
+      } else {
+        const back=ok?1:d.pen;
+        log(`${esc(p.name)} caught ${d.t} and went back ${back}.`);
+        finishCard(()=>moveBy(-back));
+      }
+      break;
+    }
+  }
+});
+document.addEventListener("input",e=>{const i=e.target.dataset?.name;if(i!==undefined){S.names[+i]=e.target.value;const tok=e.target.previousElementSibling;if(tok)tok.textContent=(e.target.value.replace(/^Team\s+/i,"").charAt(0)||String(+i+1)).toUpperCase()}});
+document.addEventListener("keydown",e=>{
+  if($("#veil").hidden){ if((e.key==="r"||e.key==="R")&&S.tab==="play"&&S.phase==="roll"&&!/INPUT/.test(document.activeElement.tagName))roll(); return}
+  const k=e.key.toUpperCase(); const idx="ABCD".indexOf(k);
+  if(idx>=0){const b=[...document.querySelectorAll("#card .opt:not(:disabled)")][idx];if(b)b.click()}
+});
+
+/* ---------------- BOOT (keeps the game across page updates) ---------------- */
+function start(data){
+  if(data&&data.S){S=data.S; if(S.phase==="moving"||S.phase==="card"){S.phase="roll"}}
+  render();
+}
+window.claude?.hot?.snapshot?.(()=>({S}));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
