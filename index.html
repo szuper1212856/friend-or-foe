@@ -10,14 +10,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@500&display=swap">
 <style>
-/* Layout: a stained microscope slide. Board on the left, lab bench (turn, die, teams, log) on the right; stacks on phones. Gram-stain colours code the spaces. */
 :root{
   --bg:#F1F4F1; --surface:#FFFFFF; --ink:#1B242C; --muted:#5A6670; --line:#D4DCD6;
-  --bact:#C42F57;   /* safranin */
-  --virus:#5B3FA0;  /* crystal violet */
-  --friend:#1F8A5B; /* malachite green */
-  --lab:#B97D0C;    /* iodine */
-  --quiz:#2A6C9C;   /* methylene blue */
+  --bact:#C42F57;
+  --virus:#5B3FA0;
+  --friend:#1F8A5B;
+  --lab:#B97D0C;
+  --quiz:#2A6C9C;
   --carrier:#8A5A2B;
   --p1:#F26B1D; --p2:#0EA5C6; --p3:#D63FA6;
   --ok:#1F8A5B; --bad:#C42F57;
@@ -44,7 +43,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--quiz);outline-offset:2px}
 .mono{font-family:var(--f-mono);font-size:12px;letter-spacing:.04em}
 
-/* header */
 header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
 .eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 h1{font-size:clamp(34px,6vw,56px);font-weight:800;letter-spacing:-.02em}
@@ -55,7 +53,6 @@ nav.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)
 nav.tabs button{background:none;border:0;padding:10px 14px;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px}
 nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
 
-/* setup */
 .setup{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px;display:grid;gap:20px;max-width:640px}
 .setup h2{font-size:26px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:3px}
@@ -68,7 +65,6 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(-
 .primary:disabled{opacity:.4;cursor:not-allowed}
 .ghost{background:none;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-weight:700}
 
-/* game layout */
 .game{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
 @media (max-width:860px){.game{grid-template-columns:minmax(0,1fr)}}
 
@@ -120,7 +116,6 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(-
 .log li{border-top:1px dashed var(--line);padding-top:4px}
 .log li:first-child{border-top:0}
 
-/* card modal */
 .veil{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 55%,rgba(0,0,0,.55));display:grid;place-items:center;z-index:20;
   padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .card{--c:var(--quiz);width:min(520px,100%);max-height:100%;overflow:auto;background:var(--surface);border-radius:18px;border:2px solid var(--c);
@@ -152,7 +147,6 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(-
 .note{font-size:14px;color:var(--muted);border-left:3px solid var(--line);padding-left:10px}
 mark{background:color-mix(in srgb,var(--c) 18%,transparent);color:inherit;padding:0 3px;border-radius:3px;font-weight:700}
 
-/* reference pages */
 .page{display:grid;gap:18px;max-width:900px}
 .page h2{font-size:28px}
 .page p{max-width:68ch}
@@ -218,7 +212,6 @@ tbody th{font-family:var(--f-mono);font-size:12px;font-weight:500;letter-spacing
 <div class="veil" id="veil" hidden><div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle"></div></div>
 
 <script>
-/* ---------------- CONTENT ---------------- */
 const QUESTIONS = [
  {q:"What do we call living organisms that are too small to be seen with the naked eye?",o:["Microorganisms","Decomposers","Carriers","Antibodies"],a:0,ex:"<mark>Microorganisms</mark> (microbes) can only be seen through a <mark>microscope</mark>."},
  {q:"Which instrument do we need to see most microorganisms?",o:["Telescope","Microscope","Periscope","Mirror"],a:1,ex:"A <mark>microscope</mark> magnifies tiny objects. Viruses are so small they need an electron microscope."},
@@ -281,7 +274,6 @@ const FRIENDS = [
  {t:"Chlamydomonas",org:"Alga",fact:"Algae make their own food by photosynthesis and release oxygen into water.",n:1},
 ];
 
-/* kind: B bacterium, V virus, C carrier / other microbe. pen: number of spaces back, or "skip". vac: a vaccine exists */
 const BACTERIA = [
  {t:"Tuberculosis (TB)",cause:"Bacterium <i>Mycobacterium tuberculosis</i>",spread:"Air, when an infected person coughs or sneezes",pen:4,vac:true,
   dq:"How does TB mainly spread?",do:["Through the air from coughs and sneezes","Through mosquito bites","Through eating curd"],da:0},
@@ -375,7 +367,6 @@ const COLORS = ["var(--p1)","var(--p2)","var(--p3)"];
 const DEFAULT_NAMES = ["Team Yeast","Team Rhizobium","Team Penicillium"];
 const MAXSHIELD = 2;
 
-/* ---------------- STATE ---------------- */
 let S = freshState();
 function freshState(){return {tab:"play",phase:"setup",count:2,names:DEFAULT_NAMES.slice(),players:[],turn:0,decks:{},log:[],die:1,winner:null,termFilter:"all"}}
 
@@ -395,7 +386,6 @@ function log(msg){S.log.unshift(msg);S.log=S.log.slice(0,30)}
 function cellRC(i){const r=Math.floor(i/8),c=r%2===0?i%8:7-i%8;return [r+1,c+1]}
 function tokenHTML(p,i){return `<span class="tok" style="--pc:${p.color}" title="${esc(p.name)}">${esc(p.name.replace(/^Team\s+/i,"").charAt(0).toUpperCase()||i+1)}</span>`}
 
-/* ---------------- RENDER ---------------- */
 function render(){
   document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===S.tab)));
   const v=$("#view");
@@ -468,7 +458,7 @@ function rulesHTML(){
     ${r("V","Virus attack","A viral disease knocks you back or puts you in bed for a turn. <b>Antibiotics do not work on viruses!</b> Only a Vaccine blocks it, and only if a vaccine exists.")}
     ${r("C","Carrier & co.","Mosquitoes, houseflies, protozoa and fungi. No shield helps: only good hygiene. Answer correctly to lose less.")}
    </div>
-   <p><b>Fight back:</b> if you cannot or do not want to use a shield, answer the disease's question. Correct means your <b>antibodies</b> fight it off: go back only 1 space, or skip nothing. Wrong means the full penalty.</p>
+   <p><b>Fight back:</b> if you cannot or do not want to use a shield, answer the disease's question. Correct means your <b>antibodies</b> fight it off: go back only 1 space, or skip nothing. Wrong means the full penalty. You can also choose <b>Take the penalty</b> and skip the question.</p>
   </section>`;
 }
 
@@ -504,7 +494,6 @@ function termsHTML(){
   </section>`;
 }
 
-/* ---------------- CARD MODAL ---------------- */
 let cardCtx=null;
 function openCard(kindKey, html){
   const card=$("#card");
@@ -515,13 +504,13 @@ function openCard(kindKey, html){
 }
 function closeCard(){$("#veil").hidden=true;$("#card").innerHTML="";cardCtx=null}
 function cardTop(k,kindLabel,title){return `<div class="top"><svg aria-hidden="true"><use href="#ic-${k}"/></svg><div><div class="kind">${kindLabel}</div><h2 id="cardTitle">${title}</h2></div></div>`}
-function optsHTML(opts){return `<div class="opts">${opts.map((o,i)=>`<button class="opt" data-opt="${i}"><span class="k">${"ABCD"[i]}</span><span>${o}</span></button>`).join("")}</div>`}
+function optsHTML(opts,order){return `<div class="opts">${order.map((oi,pos)=>`<button class="opt" data-opt="${oi}"><span class="k">${"ABCD"[pos]}</span><span>${opts[oi]}</span></button>`).join("")}</div>`}
 
 function showQuiz(kind){
-  const q=draw("Q"); cardCtx={kind,q};
+  const q=draw("Q"); cardCtx={kind,q,order:shuffle([...q.o.keys()])};
   const intro = kind==="L" ? `<p class="note">Answer correctly to take a Vaccine or an Antibiotic shield.</p>` : `<p class="note">Correct: move ahead 2 spaces.</p>`;
   openCard(kind, cardTop(kind, kind==="L"?"Lab · Space "+cur().pos:"Quiz · Space "+cur().pos, kind==="L"?"Lab experiment":"Quiz card")+
-    `<div class="body">${intro}<p class="q">${q.q}</p>${optsHTML(q.o)}<div id="after"></div></div>`);
+    `<div class="body">${intro}<p class="q">${q.q}</p>${optsHTML(q.o,cardCtx.order)}<div id="after"></div></div>`);
 }
 
 function showFriend(){
@@ -552,16 +541,17 @@ function showFoe(kind){
    `<div class="body"><dl class="facts"><dt>Caused by</dt><dd>${d.cause}</dd><dt>Spreads by</dt><dd>${d.spread}</dd>${kind!=="C"?`<dt>Vaccine</dt><dd>${d.vac?"Yes, a vaccine exists":"No vaccine"}</dd>`:""}</dl>
     <div class="effect">${pen}</div>
     ${notes.map(n=>`<p class="note">${n}</p>`).join("")}
-    <div class="actions">${shields}<button class="${shields?"ghost":"primary"}" data-act="fight">Fight back with a question</button></div>
+    <div class="actions">${shields}<button class="${shields?"ghost":"primary"}" data-act="fight">Fight back with a question</button><button class="ghost" data-act="accept">Take the penalty</button></div>
     <div id="after"></div></div>`);
 }
 
 function showDefense(){
   const d=cardCtx.d;
+  cardCtx.dorder=shuffle([...d.do.keys()]);
   const body=$("#card .body");
   body.querySelector(".actions").remove();
   body.querySelectorAll(".note").forEach(n=>n.remove());
-  $("#after").innerHTML=`<p class="note">Correct: your <mark>antibodies</mark> fight back and you lose less. Wrong: full penalty.</p><p class="q">${d.dq}</p>${optsHTML(d.do)}<div id="after2"></div>`;
+  $("#after").innerHTML=`<p class="note">Correct: your <mark>antibodies</mark> fight back and you lose less. Wrong: full penalty.</p><p class="q">${d.dq}</p>${optsHTML(d.do,cardCtx.dorder)}<div id="after2"></div>`;
   $("#after .opt").focus();
 }
 
@@ -580,7 +570,7 @@ async function answer(i, btn){
       const fullV=p.vac>=MAXSHIELD, fullA=p.abx>=MAXSHIELD;
       act = ok ? `<button class="primary" data-act="take-vac" ${fullV?"disabled":""}>Take Vaccine${fullV?" (full)":""}</button><button class="primary" data-act="take-abx" ${fullA?"disabled":""}>Take Antibiotic${fullA?" (full)":""}</button>${fullV&&fullA?`<button class="ghost" data-act="lab-done">End turn</button>`:""}` : `<button class="primary" data-act="lab-done">End turn</button>`;
     }
-    $("#after").innerHTML=`<div class="verdict ${ok?"good":"badv"}"><strong>${ok?"Correct!":"Not quite. The answer is "+"ABCD"[q.a]+"."}</strong>${q.ex}</div><div class="actions">${act}</div>`;
+    $("#after").innerHTML=`<div class="verdict ${ok?"good":"badv"}"><strong>${ok?"Correct!":"Not quite. The answer is "+"ABCD"[cardCtx.order.indexOf(q.a)]+"."}</strong>${q.ex}</div><div class="actions">${act}</div>`;
     log(`${esc(p.name)} ${ok?"answered correctly":"missed"} a ${k==="L"?"Lab":"Quiz"} question.`);
     $("#after .actions button:not(:disabled)")?.focus();
   } else {
@@ -593,7 +583,6 @@ async function answer(i, btn){
   }
 }
 
-/* ---------------- GAME FLOW ---------------- */
 function startGame(keep){
   if(!keep){
     S.players=[];
@@ -666,7 +655,6 @@ function nextTurn(){
   render();
 }
 
-/* ---------------- EVENTS ---------------- */
 document.addEventListener("click",async e=>{
   const tab=e.target.closest("[data-tab]"); if(tab){S.tab=tab.dataset.tab;render();return}
   const tl=e.target.closest("[data-tab-link]"); if(tl){e.preventDefault();S.tab=tl.dataset.tabLink;render();return}
@@ -689,6 +677,7 @@ document.addEventListener("click",async e=>{
     case "use-abx": p.abx--; log(`${esc(p.name)} used an Antibiotic against ${cardCtx.d.t}.`); finishCard(); break;
     case "use-vac": p.vac--; log(`${esc(p.name)} was vaccinated against ${cardCtx.d.t}.`); finishCard(); break;
     case "fight": showDefense(); break;
+    case "accept": cardCtx.ok=false;
     case "foe-done": {
       const d=cardCtx.d, ok=cardCtx.ok;
       if(d.pen==="skip"){
@@ -711,7 +700,6 @@ document.addEventListener("keydown",e=>{
   if(idx>=0){const b=[...document.querySelectorAll("#card .opt:not(:disabled)")][idx];if(b)b.click()}
 });
 
-/* ---------------- BOOT (keeps the game across page updates) ---------------- */
 function start(data){
   if(data&&data.S){S=data.S; if(S.phase==="moving"||S.phase==="card"){S.phase="roll"}}
   render();
